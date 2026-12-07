@@ -16,6 +16,14 @@ echo "::group::Service account"
 gcloud config list account --format 'value(core.account)'
 echo "::endgroup::"
 
+echo "::group::Permissions effectives du compte de service"
+NEEDED='["serviceusage.services.enable","firebaserules.rulesets.test","firebaserules.rulesets.create","firebaserules.releases.update","datastore.indexes.create","firebasedatabase.instances.get","firebasedatabase.instances.update","firebasestorage.defaultBucket.get","storage.buckets.update"]'
+GRANTED="$(api -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/${P}:testIamPermissions" -d "{\"permissions\":${NEEDED}}")"
+for perm in $(echo "$NEEDED" | tr -d '[]"' | tr ',' ' '); do
+  if echo "$GRANTED" | grep -q "\"${perm}\""; then echo "  OK    ${perm}"; else echo "::warning::MANQUANT ${perm}"; fi
+done
+echo "::endgroup::"
+
 echo "::group::Enable APIs"
 gcloud services enable --project "$P" \
   firestore.googleapis.com firebaserules.googleapis.com firebasedatabase.googleapis.com \
