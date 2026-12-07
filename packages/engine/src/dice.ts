@@ -23,6 +23,8 @@ export type CompareOp = '>' | '>=' | '<' | '<=' | '=';
 export interface Compare {
   op: CompareOp;
   value: number;
+  /** Seuil lu dans le contexte (ex. 1d100<=@discretion). */
+  ref?: string;
 }
 
 export interface DiceModifiers {
@@ -204,13 +206,15 @@ class Parser {
   }
 
   private compare(required: boolean): Compare | null {
-    const m = this.peekRaw(/^(>=|<=|>|<|=)?(\d+)/);
-    if (!m) {
+    const m = this.peekRaw(/^(>=|<=|>|<|=)?\s*(\d+|@[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)/);
+    if (!m || (!m[1] && m[2]!.startsWith('@'))) {
       if (required) this.fail('Comparaison attendue (ex. >=5)');
       return null;
     }
     this.i += m[0].length;
-    return { op: (m[1] as CompareOp | undefined) ?? '=', value: Number(m[2]) };
+    const op = (m[1] as CompareOp | undefined) ?? '=';
+    const target = m[2]!;
+    return target.startsWith('@') ? { op, value: 0, ref: target.slice(1) } : { op, value: Number(target) };
   }
 
   private modifiers(): DiceModifiers {
@@ -254,7 +258,9 @@ class Parser {
         mods.failure = this.compare(true)!;
         continue;
       }
-      if (/^(>=|<=|>|<|=)/.test(rest)) {
+      const cmp = rest.match(/^\s*(>=|<=|>|<|=)/);
+      if (cmp) {
+        this.i += cmp[0].length - cmp[1]!.length;
         mods.success = this.compare(true)!;
         continue;
       }
@@ -278,10 +284,29 @@ function resolveRef(ctx: RollContext, path: string): number {
     if (cur && typeof cur === 'object' && key in (cur as object)) cur = (cur as Record<string, unknown>)[key];
     else throw new DiceError(`Référence inconnue : @${path}`);
   }
+  // Valeur composee (ex. caracteristique { value, mod }) : @for -> value, @for.mod -> mod
+  if (cur && typeof cur === 'object' && 'value' in (cur as object)) cur = (cur as { value: unknown }).value;
   if (typeof cur === 'number' && Number.isFinite(cur)) return cur;
   if (typeof cur === 'string' && cur.trim() !== '' && Number.isFinite(Number(cur))) return Number(cur);
   if (typeof cur === 'boolean') return cur ? 1 : 0;
   throw new DiceError(`@${path} n'est pas un nombre`);
+}
+
+const COMPARE_KEYS = ['explode', 'success', 'failure', 'critSuccess', 'critFailure'] as const;
+
+/** Remplace les seuils references (@x) par leur valeur. */
+function resolveCompares(mods: DiceModifiers, ctx: RollContext): DiceModifiers {
+  const out: DiceModifiers = { ...mods };
+  for (const k of COMPARE_KEYS) {
+    const c = out[k];
+    if (c && c !== true && c.ref) out[k] = { op: c.op, value: resolveRef(ctx, c.ref) };
+  }
+  if (out.reroll?.cmp.ref)
+    out.reroll = {
+      ...out.reroll,
+      cmp: { op: out.reroll.cmp.op, value: resolveRef(ctx, out.reroll.cmp.ref) },
+    };
+  return out;
 }
 
 const test = (v: number, c: Compare) =>
@@ -386,7 +411,7 @@ function rollGroup(
   return { notation, sides, dice, total, isPool };
 }
 
-const fmtCmp = (c: Compare) => `${c.op === '=' ? '' : c.op}${c.value}`;
+const fmtCmp = (c: Compare) => `${c.op === '=' ? '' : c.op}${c.ref ? `@${c.ref}` : c.value}`;
 
 export function formatNode(n: Node): string {
   switch (n.type) {
@@ -413,7 +438,7 @@ export function formatNode(n: Node): string {
       if (m.explode) s += m.explode === true ? '!' : `!${fmtCmp(m.explode)}`;
       if (m.keep) s += `k${m.keep.which === 'high' ? 'h' : 'l'}${m.keep.count}`;
       if (m.drop) s += `d${m.drop.which === 'high' ? 'h' : 'l'}${m.drop.count}`;
-      if (m.success) s += `${m.success.op}${m.success.value}`;
+      if (m.success) s += `${m.success.op}${m.success.ref ? `@${m.success.ref}` : m.success.value}`;
       if (m.failure) s += `f${fmtCmp(m.failure)}`;
       if (m.critSuccess) s += `cs${fmtCmp(m.critSuccess)}`;
       if (m.critFailure) s += `cf${fmtCmp(m.critFailure)}`;
@@ -487,8 +512,9 @@ export function evaluate(node: Node, opts: RollOptions = {}): RollResult {
       }
       case 'dice': {
         const count = ev(n.count).v;
-        const notation = formatNode({ ...n, count: { type: 'num', value: count } });
-        const g = rollGroup(count, n.sides, n.mods, rng, notation);
+        const mods = resolveCompares(n.mods, ctx);
+        const notation = formatNode({ ...n, count: { type: 'num', value: count }, mods });
+        const g = rollGroup(count, n.sides, mods, rng, notation);
         groups.push(g);
         return { v: g.total, text: describeGroup(g) };
       }
@@ -501,6 +527,55 @@ export function evaluate(node: Node, opts: RollOptions = {}): RollResult {
   const single = groups.length === 1 && groups[0]!.dice.filter((d) => !d.discarded).length === 1;
   const crit = single && critDice[0]?.crit ? critDice[0].crit : null;
   return { expression: formatNode(node), total: v, groups, breakdown: `${text} = ${v}`, crit };
+}
+
+/** Liste des references (@chemin) d'une expression. */
+export function collectRefs(node: Node): string[] {
+  const out = new Set<string>();
+  const walk = (n: Node): void => {
+    switch (n.type) {
+      case 'ref':
+        out.add(n.path);
+        break;
+      case 'neg':
+        walk(n.expr);
+        break;
+      case 'bin':
+        walk(n.left);
+        walk(n.right);
+        break;
+      case 'call':
+        n.args.forEach(walk);
+        break;
+      case 'dice': {
+        walk(n.count);
+        for (const k of COMPARE_KEYS) {
+          const c = n.mods[k];
+          if (c && c !== true && c.ref) out.add(c.ref);
+        }
+        if (n.mods.reroll?.cmp.ref) out.add(n.mods.reroll.cmp.ref);
+        break;
+      }
+    }
+  };
+  walk(node);
+  return [...out];
+}
+
+/** Vrai si l'expression lance des des (interdit dans les formules de fiche). */
+export function hasDice(node: Node): boolean {
+  switch (node.type) {
+    case 'dice':
+      return true;
+    case 'neg':
+      return hasDice(node.expr);
+    case 'bin':
+      return hasDice(node.left) || hasDice(node.right);
+    case 'call':
+      return node.args.some(hasDice);
+    default:
+      return false;
+  }
 }
 
 /** Parse + evalue en une fois. */

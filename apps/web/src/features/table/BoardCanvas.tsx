@@ -3,6 +3,7 @@ import { type BoardCallbacks, BoardEngine } from '@/board/BoardEngine';
 import { FullPageSpinner } from '@/ui/Spinner';
 
 export const ASSET_TOKEN_DRAG = 'application/x-onlineboard-token-asset';
+export const ACTOR_TOKEN_DRAG = 'application/x-onlineboard-actor';
 
 export interface AssetDragPayload {
   assetId: string;
@@ -18,10 +19,12 @@ export function BoardCanvas({
   callbacks,
   onEngine,
   onDropAsset,
+  onDropActor,
 }: {
   callbacks: BoardCallbacks;
   onEngine: (e: BoardEngine | null) => void;
   onDropAsset?: (payload: AssetDragPayload, clientX: number, clientY: number) => void;
+  onDropActor?: (actorId: string, clientX: number, clientY: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const cbRef = useRef(callbacks);
@@ -71,7 +74,9 @@ export function BoardCanvas({
     };
   }, []);
 
-  const accept = (e: DragEvent) => e.dataTransfer.types.includes(ASSET_TOKEN_DRAG);
+  const accept = (e: DragEvent) =>
+    (!!onDropAsset && e.dataTransfer.types.includes(ASSET_TOKEN_DRAG)) ||
+    (!!onDropActor && e.dataTransfer.types.includes(ACTOR_TOKEN_DRAG));
 
   return (
     <div
@@ -85,6 +90,12 @@ export function BoardCanvas({
       onDragLeave={() => setDropping(false)}
       onDrop={(e) => {
         setDropping(false);
+        const actorId = e.dataTransfer.getData(ACTOR_TOKEN_DRAG);
+        if (actorId && onDropActor) {
+          e.preventDefault();
+          onDropActor(actorId, e.clientX, e.clientY);
+          return;
+        }
         const raw = e.dataTransfer.getData(ASSET_TOKEN_DRAG);
         if (!raw || !onDropAsset) return;
         e.preventDefault();

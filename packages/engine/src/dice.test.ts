@@ -84,6 +84,14 @@ describe('evaluate', () => {
     expect(() => roll('@inconnu + 1', { context: ctx })).toThrow(/Référence inconnue/);
   });
 
+  it('seuils lus dans le contexte (systemes a pourcentage)', () => {
+    const ctx = { discretion: { value: 45 } };
+    expect(r('1d100<=@discretion', [30], 100, ctx).total).toBe(1);
+    expect(r('1d100 <= @discretion', [80], 100, ctx).total).toBe(0);
+    expect(r('3d6>=@seuil', [6, 2, 5], 6, { seuil: 5 }).total).toBe(2);
+    expect(() => roll('1d100<=@absent')).toThrow(/Référence inconnue/);
+  });
+
   it('fonctions', () => {
     expect(roll('floor((15 - 10) / 2)').total).toBe(2);
     expect(roll('min(3, 8, 1)').total).toBe(1);

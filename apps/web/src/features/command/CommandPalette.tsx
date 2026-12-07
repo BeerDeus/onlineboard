@@ -55,6 +55,13 @@ function useCommands(): Command[] {
         run: () => navigate(`/play/${c.id}`),
       });
       cmds.push({
+        id: `${c.id}:characters`,
+        group: c.name,
+        label: `${c.name} — Personnages`,
+        hint: 'Personnages',
+        run: () => navigate(`${base}/characters`),
+      });
+      cmds.push({
         id: `${c.id}:members`,
         group: c.name,
         label: `${c.name} — Membres`,
@@ -62,6 +69,13 @@ function useCommands(): Command[] {
         run: () => navigate(`${base}/members`),
       });
       if (gm) {
+        cmds.push({
+          id: `${c.id}:rules`,
+          group: c.name,
+          label: `${c.name} — Règles`,
+          hint: 'Règles',
+          run: () => navigate(`${base}/rules`),
+        });
         cmds.push({
           id: `${c.id}:library`,
           group: c.name,

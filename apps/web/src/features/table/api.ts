@@ -203,6 +203,7 @@ export async function createToken(cid: string, sid: string, input: NewTokenInput
     showName: input.showName ?? true,
     bar: input.bar ?? null,
     conditions: [],
+    actorId: input.actorId ?? null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

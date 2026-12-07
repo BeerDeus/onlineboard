@@ -403,13 +403,17 @@ Chaque phase = livrable déployé en prod, utilisable.
 - [x] **Sécurité temps réel sans Cloud Functions** : clé d'accès par campagne (lisible par les membres seulement), changée quand le propriétaire exclut quelqu'un ; règles RTDB testées
 - ✅ *Vérifié* : scénario MJ + joueur sur deux navigateurs (émulateurs), sans erreur console
 
-### Phase 3 — Moteur de règles & fiches
-- [ ] `packages/engine` : parser de dés complet, formules, effets, validation
-- [ ] Éditeur de ruleset (attributs, dérivés, ressources, états, types d'items)
-- [ ] Builder de fiches drag & drop
-- [ ] Assistant de création de personnage piloté par contraintes
-- [ ] Modèles de rulesets fournis
-- ✅ *Critère* : MJ définit un système maison de zéro, joueur crée un perso valide et lance des jets depuis sa fiche
+### Phase 3 — Moteur de règles & fiches ✅
+- [x] `packages/engine` : formules (graphe de dépendances, cycles détectés, dés interdits), valeurs composées `@for` / `@for.mod` / `@pv.max`, seuils de dés référencés (`1d100<=@discretion`), jets de ligne `@row.col`, achat de points, validation système et personnage, remplissage des ressources
+- [x] 5 modèles de départ valides : Vierge, d20 générique, d100, pool de dés, narratif
+- [x] Éditeur de règles (MJ) `/app/c/:cid/rules` : champs (nombre + modificateur + jet, texte, case, choix, ressource, formule, tableau), formules validées en direct avec aperçu, renommage suivi partout, mise en page par glisser-déposer (onglets / sections / colonnes), étapes de création, répartition des caractéristiques (achat de points + barème, tirage, saisie libre), jets nommés, jauge des jetons, aperçu, contrôle de cohérence bloquant l'enregistrement
+- [x] Personnages `/app/c/:cid/characters` : PJ / PNJ, visibilité (table ou propriétaires), propriétaires, portraits (import ou bibliothèque), notes secrètes MJ (sous-document réservé), suppression
+- [x] Assistant de création guidé (identité, étapes du MJ, caractéristiques, récapitulatif validé) — un personnage invalide ne peut pas être créé
+- [x] Fiche interactive : clic = jet dans le chat (Maj+clic = secret), ressources +/-, tableaux éditables, droits par champ
+- [x] Table : onglet Fiches, fenêtres de fiche flottantes, jeton lié posé par glisser-déposer, jauge synchronisée avec la fiche, double-clic pour ouvrir la fiche
+- [x] Règles Firestore/Storage testées (système, fiches, notes secrètes, portraits)
+- ✅ *Vérifié* : scénario MJ + joueur (règles → création → fiche → table) sans erreur console ; scripts dans `tests/e2e/`
+- ⚠️ La conformité d'une fiche aux règles est contrôlée côté application (les règles Firestore ne peuvent pas évaluer les formules)
 
 ### Phase 4 — Contenu & narration
 - [ ] Journal riche, handouts, sections révélables, « montrer aux joueurs »
@@ -441,4 +445,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-**Phase 3 — Moteur de règles & fiches** : éditeur de système (attributs, formules, ressources, états), builder de fiches glisser-déposer, assistant de création de personnage, jets depuis la fiche (`@for.mod`), jetons liés aux fiches.
+**Phase 4 — Contenu & narration** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.

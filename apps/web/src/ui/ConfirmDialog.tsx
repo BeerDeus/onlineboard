@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { Input } from './Field';
@@ -12,6 +12,7 @@ export function ConfirmDialog({
   danger,
   typeToConfirm,
   onConfirm,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   /** Texte a retaper pour confirmer (actions irreversibles). */
   typeToConfirm?: string;
   onConfirm: () => Promise<void> | void;
+  /** Contenu personnalise (remplace le texte par defaut). */
+  children?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
@@ -59,7 +62,9 @@ export function ConfirmDialog({
         </>
       }
     >
-      {typeToConfirm ? (
+      {children ? (
+        children
+      ) : typeToConfirm ? (
         <div className="flex flex-col gap-2 text-sm text-vellum-300">
           <p>
             Tape <strong className="text-vellum-100">{typeToConfirm}</strong> pour confirmer.

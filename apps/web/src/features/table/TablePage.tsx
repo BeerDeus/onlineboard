@@ -1,3 +1,4 @@
+import { computeSheet } from '@onlineboard/engine';
 import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
 import {
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Play,
+  ScrollText,
   Shapes,
   Square,
   Users,
@@ -17,6 +19,8 @@ import { toast } from 'sonner';
 import type { BoardCallbacks, BoardEngine, RemoteCursor, Tool } from '@/board/BoardEngine';
 import { endSession, startSession } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { useActors } from '@/features/characters/hooks';
+import { useSystem } from '@/features/rules/hooks';
 import { WaitingRoom } from '@/features/session/WaitingRoom';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
@@ -28,6 +32,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { LogoMark } from '@/ui/Logo';
 import {
   addDrawing,
+  createToken,
   deleteToken,
   setActiveScene,
   subscribeDrawings,
@@ -38,6 +43,7 @@ import {
   updateToken,
 } from './api';
 import { BoardCanvas } from './BoardCanvas';
+import { CharactersPanel } from './CharactersPanel';
 import { ChatPanel } from './ChatPanel';
 import { PlayersPanel } from './PlayersPanel';
 import {
@@ -54,6 +60,7 @@ import {
   subscribePresence,
 } from './realtime';
 import { ScenesPanel } from './ScenesPanel';
+import { SheetWindow } from './SheetWindow';
 import { type SidebarTab, TableContext, type TableContextValue } from './TableContext';
 import { TokenInspector } from './TokenInspector';
 import { placeAssetToken, type TokenPlacement, TokensPanel } from './TokensPanel';
@@ -127,6 +134,36 @@ function TableRoom() {
   );
   const drawings = drawingSub.data ?? [];
 
+  // ---------- Fiches (phase 3) ----------
+  const systemSub = useSystem(cid);
+  const system = systemSub.data ?? null;
+  const actorSub = useActors(cid, uid, isGM);
+  const actors = actorSub.data ?? [];
+  const actorsById = useMemo(() => new Map(actors.map((a) => [a.id, a])), [actors]);
+  const [openSheets, setOpenSheets] = useState<string[]>([]);
+  const openSheet = useCallback(
+    (id: string) => setOpenSheets((list) => [...list.filter((x) => x !== id), id].slice(-4)),
+    [],
+  );
+  // Jetons lies : la jauge reflete la ressource de la fiche
+  const displayTokens = useMemo(() => {
+    const barId = system?.tokenBar;
+    if (!system || !barId) return tokens;
+    return tokens.map((t) => {
+      const a = t.actorId ? actorsById.get(t.actorId) : undefined;
+      if (!a) return t;
+      const c = computeSheet(system, a.data as never);
+      return {
+        ...t,
+        bar: {
+          value: c.numbers[barId] ?? 0,
+          max: c.numbers[`${barId}.max`] ?? 0,
+          public: t.bar?.public ?? false,
+        },
+      };
+    });
+  }, [tokens, system, actorsById]);
+
   // ---------- Etat local ----------
   const [engine, setEngine] = useState<BoardEngine | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -179,7 +216,7 @@ function TableRoom() {
   // ---------- Synchronisation du moteur ----------
   useEffect(() => engine?.setViewer({ uid, isGM, color: me.color }), [engine, uid, isGM, me.color]);
   useEffect(() => engine?.setScene(scene), [engine, scene]);
-  useEffect(() => engine?.setTokens(tokens), [engine, tokens]);
+  useEffect(() => engine?.setTokens(displayTokens), [engine, displayTokens]);
   useEffect(() => engine?.setDrawings(drawings), [engine, drawings]);
   useEffect(() => engine?.setRemoteDrags(drags), [engine, drags]);
   useEffect(() => engine?.setTool(tool), [engine, tool]);
@@ -227,6 +264,10 @@ function TableRoom() {
         .finally(() => dragRef.current?.end(id));
     },
     onCursor: (p) => cursorRef.current?.update(p),
+    onTokenDoubleClick: (id) => {
+      const t = tokens.find((x) => x.id === id);
+      if (t?.actorId && actorsById.has(t.actorId)) openSheet(t.actorId);
+    },
     onPing: (x, y) => sceneId && sendPing(cid, sceneId, uid, x, y, me.color),
     onDrawEnd: (points) => {
       if (!sceneId || !scene) return;
@@ -247,8 +288,32 @@ function TableRoom() {
     [engine, sceneId, isGM, cid, placement],
   );
 
+  const onDropActor = useCallback(
+    (actorId: string, cx: number, cy: number) => {
+      const a = actorsById.get(actorId);
+      if (!engine || !sceneId || !isGM || !a) return;
+      const pos = engine.snap(engine.screenToWorld(cx, cy), 1);
+      createToken(cid, sceneId, {
+        name: a.name,
+        imageUrl: a.portraitUrl,
+        assetId: null,
+        x: pos.x,
+        y: pos.y,
+        ownerIds: a.ownerIds,
+        actorId: a.id,
+        layer: 'token',
+        hidden: placement.hidden,
+        color:
+          a.kind === 'pc' ? (members.find((m) => a.ownerIds.includes(m.id))?.color ?? '#dc4f2f') : '#8b8471',
+      })
+        .then((id) => setSelectedId(id))
+        .catch((e) => toast.error(errorMessage(e)));
+    },
+    [actorsById, engine, sceneId, isGM, cid, placement.hidden, members],
+  );
+
   // ---------- Raccourcis clavier ----------
-  const selected = tokens.find((t) => t.id === selectedId) ?? null;
+  const selected = displayTokens.find((t) => t.id === selectedId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -325,12 +390,16 @@ function TableRoom() {
     tab,
     setTab,
     setPreview,
+    actors,
+    system,
+    openSheet,
   };
 
   const online = presence.filter((p) => nameOf.has(p.uid));
   const activeName = scenes.find((s) => s.id === state.activeSceneId)?.name;
   const tabs: Array<[SidebarTab, string, ReactNode, boolean]> = [
-    ['chat', 'Chat & dés', <MessageSquare key="c" className="h-4 w-4" />, true],
+    ['chat', 'Chat', <MessageSquare key="c" className="h-4 w-4" />, true],
+    ['sheets', 'Fiches', <ScrollText key="f" className="h-4 w-4" />, true],
     ['scenes', 'Scènes', <MapIcon key="s" className="h-4 w-4" />, isGM],
     ['tokens', 'Jetons', <Shapes key="t" className="h-4 w-4" />, isGM],
     ['players', 'Joueurs', <Users key="p" className="h-4 w-4" />, true],
@@ -433,7 +502,25 @@ function TableRoom() {
               callbacks={callbacks}
               onEngine={setEngine}
               onDropAsset={isGM ? onDropAsset : undefined}
+              onDropActor={isGM ? onDropActor : undefined}
             />
+
+            {system &&
+              openSheets.map((id, i) => {
+                const a = actorsById.get(id);
+                if (!a) return null;
+                return (
+                  <SheetWindow
+                    key={id}
+                    actor={a}
+                    system={system}
+                    index={i}
+                    z={40 + i}
+                    onFocus={() => openSheet(id)}
+                    onClose={() => setOpenSheets((list) => list.filter((x) => x !== id))}
+                  />
+                );
+              })}
 
             {!scene && engine && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
@@ -494,6 +581,7 @@ function TableRoom() {
               </nav>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {tab === 'chat' && <ChatPanel />}
+                {tab === 'sheets' && <CharactersPanel actors={actors} system={system} onOpen={openSheet} />}
                 {tab === 'scenes' && isGM && <ScenesPanel />}
                 {tab === 'tokens' && isGM && (
                   <TokensPanel placement={placement} setPlacement={setPlacement} />

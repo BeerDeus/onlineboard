@@ -1,10 +1,14 @@
 import { createBrowserRouter, Navigate, Outlet, useParams } from 'react-router';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { CampaignHub, CampaignLayout } from '@/pages/campaign/CampaignLayout';
+import { CharacterPage } from '@/pages/campaign/CharacterPage';
+import { Characters } from '@/pages/campaign/Characters';
+import { CharacterWizard } from '@/pages/campaign/CharacterWizard';
 import { Invites } from '@/pages/campaign/Invites';
 import { Library } from '@/pages/campaign/Library';
 import { Members } from '@/pages/campaign/Members';
 import { Overview } from '@/pages/campaign/Overview';
+import { Rules } from '@/pages/campaign/Rules';
 import { Settings } from '@/pages/campaign/Settings';
 import { Dashboard } from '@/pages/Dashboard';
 import { Join } from '@/pages/Join';
@@ -42,6 +46,10 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: <Overview /> },
                   { path: 'library', element: <Library /> },
+                  { path: 'rules', element: <Rules /> },
+                  { path: 'characters', element: <Characters /> },
+                  { path: 'characters/new', element: <CharacterWizard /> },
+                  { path: 'characters/:aid', element: <CharacterPage /> },
                   { path: 'members', element: <Members /> },
                   { path: 'invites', element: <Invites /> },
                   { path: 'settings', element: <Settings /> },

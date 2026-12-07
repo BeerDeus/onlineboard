@@ -35,6 +35,13 @@ service firebase.storage {
         && (request.resource == null || (isImage() && request.resource.size < mb(5)));
     }
 
+    // Portraits de personnages : chaque membre depose les siens
+    match /campaigns/{cid}/portraits/{uid}/{file} {
+      allow read: if isMember(cid);
+      allow write: if isMember(cid) && request.auth.uid == uid
+        && (request.resource == null || (isImage() && request.resource.size < mb(5)));
+    }
+
     // Assets de campagne : lecture membres (affichage en jeu), ecriture MJ
     match /campaigns/{cid}/assets/{assetId}/{file} {
       allow read: if isMember(cid);

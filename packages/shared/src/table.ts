@@ -95,6 +95,8 @@ export interface Token {
   showName: boolean;
   bar: TokenBar | null;
   conditions: string[];
+  /** Fiche liee (la jauge suit alors la ressource du systeme). */
+  actorId?: string | null;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
 }
@@ -180,4 +182,33 @@ export interface TableState {
 /** Cle d'acces aux canaux temps reel (Realtime Database) d'une campagne. */
 export interface RealtimeSecret {
   key: string;
+}
+
+// ======================= Personnages =======================
+
+export const ACTOR_KINDS = ['pc', 'npc'] as const;
+export type ActorKind = (typeof ACTOR_KINDS)[number];
+export const ACTOR_KIND_LABELS: Record<ActorKind, string> = {
+  pc: 'Personnage joueur',
+  npc: 'PNJ / créature',
+};
+
+export interface Actor {
+  name: string;
+  kind: ActorKind;
+  portraitUrl: string | null;
+  /** Joueurs qui controlent la fiche. */
+  ownerIds: string[];
+  /** ['*'] = visible de toute la table ; sinon uid autorises (le MJ voit tout). */
+  readers: string[];
+  /** Valeurs des champs du systeme de regles. */
+  data: Record<string, unknown>;
+  createdBy: string;
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
+/** Notes secretes du MJ sur une fiche (sous-document lisible par le MJ seulement). */
+export interface ActorSecret {
+  notes: string;
 }

@@ -1,9 +1,22 @@
 import { TOKEN_CONDITIONS, type Token, type TokenBar, type WithId } from '@onlineboard/shared';
-import { Eye, EyeOff, Lock, LockOpen, Minus, Plus, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  LockOpen,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  ScrollText,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MEMBER_COLORS } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { updateActorField } from '@/features/characters/api';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { Avatar } from '@/ui/Avatar';
@@ -61,6 +74,17 @@ function BarEditor({
   canEditMax: boolean;
   onChange: (b: TokenBar) => void;
 }) {
+  // Valeur locale : des clics rapides s'additionnent avant le retour du serveur
+  const [local, setLocal] = useState<number | null>(null);
+  useEffect(() => {
+    if (local !== null && bar.value === local) setLocal(null);
+  }, [bar.value, local]);
+  const value = local ?? bar.value;
+  const change = (b: TokenBar) => {
+    setLocal(b.value);
+    onChange(b);
+  };
+  bar = { ...bar, value };
   const ratio = bar.max > 0 ? Math.max(0, Math.min(1, bar.value / bar.max)) : 0;
   const color = ratio > 0.5 ? 'bg-verdigris-400' : ratio > 0.25 ? 'bg-ochre-400' : 'bg-crimson-500';
   return (
@@ -72,7 +96,7 @@ function BarEditor({
         <Button
           size="icon"
           className="h-8 w-8"
-          onClick={() => onChange({ ...bar, value: bar.value - 1 })}
+          onClick={() => change({ ...bar, value: bar.value - 1 })}
           aria-label="Retirer 1"
         >
           <Minus className="h-3.5 w-3.5" />
@@ -81,7 +105,7 @@ function BarEditor({
           type="number"
           className="h-8 w-16 text-center text-sm"
           value={bar.value}
-          onChange={(e) => onChange({ ...bar, value: Number(e.target.value) || 0 })}
+          onChange={(e) => change({ ...bar, value: Number(e.target.value) || 0 })}
           aria-label="Valeur"
         />
         <span className="font-mono text-xs text-vellum-400">/</span>
@@ -96,7 +120,7 @@ function BarEditor({
         <Button
           size="icon"
           className="h-8 w-8"
-          onClick={() => onChange({ ...bar, value: bar.value + 1 })}
+          onClick={() => change({ ...bar, value: bar.value + 1 })}
           aria-label="Ajouter 1"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -108,7 +132,9 @@ function BarEditor({
 
 /** Panneau flottant d'edition du jeton selectionne. */
 export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClose: () => void }) {
-  const { cid, sceneId, uid, isGM, setSelectedId } = useTable();
+  const { cid, sceneId, uid, isGM, setSelectedId, actors, system, openSheet } = useTable();
+  const linked = token.actorId ? actors.find((a) => a.id === token.actorId) : undefined;
+  const linkedBar = linked && system?.tokenBar ? system.tokenBar : null;
   const { members } = useCampaignContext();
   const isOwner = token.ownerIds.includes(uid);
   const canEdit = isGM || isOwner;
@@ -160,11 +186,34 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
       <div className="rule-double mx-4" />
 
       <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">
+        {linked && (
+          <Button
+            size="sm"
+            icon={<ScrollText className="h-3.5 w-3.5" />}
+            onClick={() => openSheet(linked.id)}
+          >
+            Ouvrir la fiche de {linked.name}
+          </Button>
+        )}
         {(token.bar && (canEdit || token.bar.public)) || isGM ? (
-          <Section title="Points de vie">
+          <Section
+            title={
+              linkedBar ? (system?.fields.find((f) => f.id === linkedBar)?.label ?? 'Jauge') : 'Points de vie'
+            }
+          >
             {token.bar ? (
               canEdit ? (
-                <BarEditor bar={token.bar} canEditMax={isGM} onChange={(bar) => save({ bar })} />
+                <BarEditor
+                  bar={token.bar}
+                  canEditMax={isGM && !linkedBar}
+                  onChange={(bar) =>
+                    linkedBar && linked
+                      ? updateActorField(cid, linked.id, linkedBar, bar.value).catch((e) =>
+                          toast.error(errorMessage(e)),
+                        )
+                      : save({ bar })
+                  }
+                />
               ) : (
                 <p className="font-mono text-sm text-vellum-100">
                   {token.bar.value} / {token.bar.max}
@@ -184,9 +233,11 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
                 >
                   Jauge visible de tous
                 </Toggle>
-                <Toggle on={false} onClick={() => save({ bar: null })} title="Retirer la jauge">
-                  Retirer
-                </Toggle>
+                {!linkedBar && (
+                  <Toggle on={false} onClick={() => save({ bar: null })} title="Retirer la jauge">
+                    Retirer
+                  </Toggle>
+                )}
               </div>
             )}
           </Section>
@@ -319,6 +370,24 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
                   Objet
                 </Toggle>
               </div>
+            </Section>
+            <Section title="Fiche liée">
+              <select
+                aria-label="Fiche liée"
+                value={token.actorId ?? ''}
+                onChange={(e) => {
+                  const a = actors.find((x) => x.id === e.target.value);
+                  save(a ? { actorId: a.id, ownerIds: a.ownerIds } : { actorId: null });
+                }}
+                className="h-9 bg-night-950/60 px-2 text-sm text-vellum-50 shadow-[inset_0_-1px_0_var(--color-night-600)] outline-none [&>option]:bg-night-900"
+              >
+                <option value="">Aucune</option>
+                {actors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
             </Section>
             <Section title="Contrôlé par">
               {players.length === 0 ? (

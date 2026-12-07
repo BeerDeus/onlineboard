@@ -1,9 +1,10 @@
-import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
+import type { RuleSystem } from '@onlineboard/engine';
+import type { Actor, Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
 import { createContext, useContext } from 'react';
 import type { BoardEngine, Tool } from '@/board/BoardEngine';
 import type { PresenceEntry } from './realtime';
 
-export type SidebarTab = 'chat' | 'scenes' | 'tokens' | 'players';
+export type SidebarTab = 'chat' | 'sheets' | 'scenes' | 'tokens' | 'players';
 
 export interface TableContextValue {
   cid: string;
@@ -33,6 +34,10 @@ export interface TableContextValue {
   setTab: (t: SidebarTab) => void;
   /** Apercu local d'une scene en cours de reglage (avant ecriture). */
   setPreview: (s: WithId<Scene> | null) => void;
+  /** Fiches visibles et systeme de regles (phase 3). */
+  actors: WithId<Actor>[];
+  system: RuleSystem | null;
+  openSheet: (actorId: string) => void;
 }
 
 export const TableContext = createContext<TableContextValue | null>(null);

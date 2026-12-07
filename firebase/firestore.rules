@@ -331,8 +331,9 @@ service cloud.firestore {
           }
           function validToken(d) {
             return d.keys().hasOnly(['name', 'imageUrl', 'assetId', 'x', 'y', 'size', 'rotation', 'layer', 'hidden',
-                                     'locked', 'ownerIds', 'color', 'showName', 'bar', 'conditions',
+                                     'locked', 'ownerIds', 'color', 'showName', 'bar', 'conditions', 'actorId',
                                      'createdAt', 'updatedAt'])
+              && isStrOrNull(d.get('actorId', null), 40)
               && isStr(d.name, 0, 80)
               && isStrOrNull(d.imageUrl, 2048)
               && isStrOrNull(d.assetId, 40)
@@ -387,6 +388,75 @@ service cloud.firestore {
           allow create: if validDrawing(incoming())
             && (isGM(cid) || (canSeeScene(sceneId) && get(/databases/$(database)/documents/campaigns/$(cid)/scenes/$(sceneId)).data.playersCanDraw == true));
           allow delete: if isGM(cid) || (isMember(cid) && existing().authorId == me());
+        }
+      }
+
+      // ---------- system/main : systeme de regles de la campagne ----------
+      match /system/{docId} {
+        allow read: if isMember(cid);
+        allow create, update: if isGM(cid)
+          && docId == 'main'
+          && incoming().keys().hasOnly(['version', 'fields', 'layout', 'creation', 'rolls', 'tokenBar', 'updatedAt'])
+          && incoming().version == 1
+          && incoming().fields is list && incoming().fields.size() <= 300
+          && incoming().layout is map
+          && incoming().creation is map
+          && incoming().rolls is list && incoming().rolls.size() <= 100
+          && isStrOrNull(incoming().tokenBar, 32)
+          && isNowTs(incoming().updatedAt);
+        allow delete: if isGM(cid);
+      }
+
+      // ---------- actors : fiches de personnages / PNJ ----------
+      function systemPath() { return /databases/$(database)/documents/campaigns/$(cid)/system/main; }
+
+      match /actors/{actorId} {
+        function validActor(d) {
+          return d.keys().hasOnly(['name', 'kind', 'portraitUrl', 'ownerIds', 'readers', 'data', 'createdBy',
+                                   'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && d.kind in ['pc', 'npc']
+            && isStrOrNull(d.portraitUrl, 2048)
+            && d.ownerIds is list && d.ownerIds.size() <= 20
+            && d.readers is list && d.readers.size() <= 60
+            && d.data is map
+            && d.createdBy is string
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        function canRead(d) {
+          return isGM(cid) || (isMember(cid) && ('*' in d.readers || me() in d.readers));
+        }
+        allow get, list: if canRead(resource.data);
+
+        allow create: if validActor(incoming()) && isNowTs(incoming().createdAt) && incoming().createdBy == me() && (
+          isGM(cid)
+          ||
+          // Un joueur cree son propre personnage si le MJ l'autorise
+          (isMember(cid)
+            && myRole(cid) == 'player'
+            && incoming().kind == 'pc'
+            && incoming().ownerIds == [me()]
+            && ('*' in incoming().readers || me() in incoming().readers)
+            && exists(systemPath())
+            && get(systemPath()).data.creation.enabled == true)
+        );
+
+        allow update: if validActor(incoming())
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && (isGM(cid)
+              || (isMember(cid)
+                  && me() in existing().ownerIds
+                  && changedOnly(['name', 'portraitUrl', 'data', 'updatedAt'])));
+
+        allow delete: if isGM(cid)
+          || (isMember(cid) && me() in existing().ownerIds && existing().kind == 'pc');
+
+        // Notes secretes du MJ
+        match /private/{docId} {
+          allow read, write: if isGM(cid)
+            && (request.resource == null || (incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000)));
         }
       }
 
