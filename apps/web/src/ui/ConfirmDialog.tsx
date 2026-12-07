@@ -60,14 +60,14 @@ export function ConfirmDialog({
       }
     >
       {typeToConfirm ? (
-        <div className="flex flex-col gap-2 text-sm text-ink-300">
+        <div className="flex flex-col gap-2 text-sm text-vellum-300">
           <p>
-            Tape <strong className="text-ink-100">{typeToConfirm}</strong> pour confirmer.
+            Tape <strong className="text-vellum-100">{typeToConfirm}</strong> pour confirmer.
           </p>
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
         </div>
       ) : (
-        <p className="text-sm text-ink-300">Cette action est définitive.</p>
+        <p className="text-sm text-vellum-300">Cette action est définitive.</p>
       )}
     </Dialog>
   );

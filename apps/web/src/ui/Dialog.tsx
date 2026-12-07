@@ -27,32 +27,28 @@ export function Dialog({
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" />
+        <RD.Overlay className="fixed inset-0 z-50 bg-night-950/80 backdrop-blur-[2px]" />
         <RD.Content
           className={cn(
             SIZES[size],
-            'surface fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col shadow-2xl shadow-black/60',
+            'panel panel-ornate animate-rise fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col [--cut:22px] [--fill:var(--color-night-900)]',
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-ink-700/70 px-6 pt-5 pb-4">
-            <div>
-              <RD.Title className="font-display text-lg text-gold-300">{title}</RD.Title>
+          <div className="flex items-start justify-between gap-4 px-7 pt-6 pb-4">
+            <div className="min-w-0">
+              <RD.Title className="truncate font-display text-2xl text-vellum-50">{title}</RD.Title>
               {description && (
-                <RD.Description className="mt-1 text-sm text-ink-400">{description}</RD.Description>
+                <RD.Description className="mt-1 text-sm text-vellum-400">{description}</RD.Description>
               )}
             </div>
-            <RD.Close
-              className="rounded-md p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-              aria-label="Fermer"
-            >
+            <RD.Close className="p-1 text-vellum-400 hover:text-wax-400" aria-label="Fermer">
               <X className="h-5 w-5" />
             </RD.Close>
           </div>
-          <div className="overflow-y-auto px-6 py-5">{children}</div>
-          {footer && (
-            <div className="flex justify-end gap-2 border-t border-ink-700/70 px-6 py-4">{footer}</div>
-          )}
+          <div className="rule-double mx-7" />
+          <div className="overflow-y-auto px-7 py-6">{children}</div>
+          {footer && <div className="flex justify-end gap-2 px-7 pb-6">{footer}</div>}
         </RD.Content>
       </RD.Portal>
     </RD.Root>

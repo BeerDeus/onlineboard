@@ -2,7 +2,7 @@
 
 > Plateforme web de JDR en ligne : le MJ construit son univers (règles, cartes, personnages, scénarios, assets 2D/3D), les joueurs rejoignent et jouent selon ces règles, en temps réel.
 >
-> Cible : `https://board.manaorbit.app` · Firebase project : `onlineboard-6991f`
+> Production : `https://jdr.manaorbit.app` · Firebase : `onlineboard-6991f` · Repo : `BeerDeus/onlineboard`
 
 ---
 
@@ -17,9 +17,8 @@
 | Auth, BDD, temps réel, fichiers | Firebase (Auth, Firestore, Realtime DB, Storage) | Google Cloud |
 | Logique serveur de confiance | Cloud Functions (Node 22) | Google Cloud |
 
-- Hostinger n'a **pas besoin de Node.js** ni de PHP : il sert juste le dossier `dist/`.
-- PHP = utile **uniquement** si on choisit de stocker les uploads sur Hostinger plutôt que sur Firebase Storage (voir §10, question 1).
-- Flux : `push main` → Actions build → push du build sur la branche `deploy` → Hostinger (Git auto-deploy) le pose dans `public_html`.
+- Hostinger n'a **pas besoin de Node.js** ni de PHP : il sert des fichiers statiques.
+- **Flux réel** : Hostinger déploie la racine de la branche par défaut du repo. Le `.htaccess` racine réécrit toute requête vers `/www`. Le workflow `deploy-web` compile la SPA et commit le résultat dans `/www` (commit bot `[skip ci]`). Le code source n'est donc jamais servi.
 
 ---
 
@@ -28,10 +27,10 @@
 ### Front
 | Besoin | Choix | Pourquoi |
 |---|---|---|
-| Framework | **React 19 + TypeScript + Vite** | Écosystème le plus riche (2D, 3D, éditeurs, dnd) |
+| Framework | **React 19 + TypeScript 6 + Vite 8** | Écosystème le plus riche (2D, 3D, éditeurs, dnd) |
 | Routing | React Router | Standard |
 | State global | Zustand | Léger, compatible moteur canvas hors React |
-| UI kit | Tailwind CSS v4 + Radix UI (shadcn/ui) | Accessible, thémable, rapide |
+| UI kit | Tailwind CSS v4 + primitives Radix + design system maison | Identité propre (voir §8.4) |
 | Icônes | lucide-react + game-icons (SVG libres) | |
 | Plateau 2D | **PixiJS v8** (moteur impératif, hors arbre React) | WebGL, perf sur grosses maps, filtres (lumière, brouillard) |
 | 3D | three.js + @react-three/fiber + drei | glTF/GLB, OBJ, FBX, STL |
@@ -56,7 +55,7 @@
 ### Outillage
 - Monorepo **pnpm workspaces**
 - Vitest (unit), `@firebase/rules-unit-testing` + Emulator Suite (règles de sécurité), Playwright (e2e)
-- ESLint + Prettier + typecheck en CI
+- Biome (lint + format) + typecheck en CI
 
 ---
 
@@ -107,12 +106,9 @@ onlineboard/
 - [ ] **Passer en plan Blaze** si Storage/Functions sur Firebase (voir §10) + **alerte budget** (ex. 5 €/mois).
 - [ ] Vérifier les rôles du compte de service : `Firebase Admin`, `Cloud Functions Admin`, `Service Account User`, `Service Usage Admin`.
 
-### 3.3 Hostinger
-- hPanel → **Avancé → Git** : repo `beerdeus/onlineboard`, branche **`deploy`**, dossier `public_html` du sous-domaine `board`.
-- Repo privé → ajouter la **clé SSH de déploiement** Hostinger dans GitHub (Settings → Deploy keys).
-- Activer l'**auto-deploy** (webhook Hostinger à coller dans GitHub → Webhooks).
-- SSL Let's Encrypt sur `board.manaorbit.app`.
-- `.htaccess` : rewrite SPA, cache long sur `/assets/*` (fichiers hashés), `no-cache` sur `index.html`, headers sécu (CSP, X-Frame-Options…).
+### 3.3 Hostinger (en place)
+- Plan Business, site `jdr.manaorbit.app` lié au repo public, auto-deploy de la branche par défaut.
+- `.htaccess` racine → `/www` ; `www/.htaccess` (copié depuis `apps/web/public`) : fallback SPA, cache 1 an sur les assets hashés, `no-cache` sur `index.html`, en-têtes de sécurité.
 
 ### 3.4 Clé API Firebase
 - Publique par design (sécurité = règles). Restreindre dans Google Cloud Console : referrers HTTP `board.manaorbit.app/*`, `localhost:*`, `*.web.app/*`.
@@ -327,6 +323,13 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 - Thème sombre par défaut (clair dispo), couleur d'accent par campagne, accessibilité clavier/contraste.
 - Max 3 clics pour toute action fréquente en jeu.
 
+### 8.4 Identité visuelle — « table de cartographe »
+- **Couleurs** : encre vert-nuit (`night-*`), vélin (`vellum-*`), **cire à cacheter** pour l'action principale (`wax-*`), vert-de-gris pour les états positifs (`verdigris-*`), lapis / ocre / cramoisi en accents.
+- **Typo** : Fraunces (titres, axes SOFT/WONK), Instrument Sans (texte), IBM Plex Mono (étiquettes, métadonnées, chiffres).
+- **Formes** : panneaux et boutons **biseautés** (`.panel`, `.cut-sm`), filets doubles (`.rule-double`), cartouches ornés (`.panel-ornate`), hachures (`.hatch`), avatars **hexagonaux**, statuts en **tampons** inclinés.
+- **Fond** : lignes de niveau topographiques (`public/topo.svg`) + grain papier.
+- **Mise en page** : rail latéral numéroté façon index d'atlas, en-têtes « sur-titre mono + grand titre serif », registres à points de conduite, compte à rebours typographique.
+- **Interactions** : apparition « rise », focus en pointillés vermillon, palette `Ctrl+K`, glisser-déposer partout.
 ---
 
 ## 9. Performance, coûts, sécurité
@@ -350,35 +353,42 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 
 ---
 
-## 10. Questions à trancher avant de coder
+## 10. Décisions prises
 
-1. **Plan Blaze Firebase OK ?** Ton bucket `*.firebasestorage.app` (nouveau format) **exige Blaze** pour Storage ; Cloud Functions aussi. Coût réel pour un groupe d'amis ≈ 0 € (quotas gratuits), avec alerte budget.
-   - Sinon : uploads stockés sur **Hostinger via un endpoint PHP** qui vérifie le token Firebase (marche en Spark, plus de disque, mais moins intégré) et pas de Functions (invitations gérées par règles).
-2. **« Cartes »** = cartes de jeu (maps), cartes à jouer (decks), ou les deux ? (plan actuel : les deux)
-3. **Priorité 2D vs 3D** : je propose 2D complet d'abord, 3D (viewer de modèles + tokens 3D) ensuite, scène 3D complète en dernier.
-4. **Systèmes que vous jouez** (pour calibrer les modèles de règles fournis).
-5. **Taille typique** : nb de joueurs par table, nb de campagnes en parallèle.
-6. **Repo privé ?** (→ clé SSH de déploiement Hostinger).
-7. **Plan Hostinger** et sous-domaine `board` déjà créé ?
-
----
+| Sujet | Décision |
+|---|---|
+| Domaine | `jdr.manaorbit.app` (domaine autorisé dans Firebase Auth) |
+| Hébergement | Hostinger Business, statique, branche par défaut du repo, build dans `/www` |
+| Firebase | Plan **Blaze** ; Firestore `eur3`, Realtime DB `europe-west1`, Storage `EUROPE-WEST1` |
+| Déploiement Firebase | Workflow `firebase.yml` avec le compte `firebase-adminsdk-fbsvc` (rôles Firebase Admin + Service Usage Admin) |
+| « Cartes » | Cartes du monde / tuiles / plans créés par le MJ (pas des cartes à jouer) |
+| Priorité | 2D solide d'abord, architecture prête pour la 3D |
+| Règles | Style donjons & dragons mais entièrement paramétrable par le MJ |
+| Joueurs | Nombre max défini par le MJ à la création, modifiable ; campagnes illimitées par MJ |
+| Invitations | Le lien fait **rejoindre la campagne**, pas la partie : salle d'attente jusqu'au lancement manuel par le MJ, avec date/heure planifiée et compte à rebours |
+| Bibliothèque | Visible du MJ seulement ; fichiers lisibles par les membres quand ils sont utilisés en jeu |
+| Design | Identité « table de cartographe » (§8.4), pas de look générique |
 
 ## 11. Roadmap
 
 Chaque phase = livrable déployé en prod, utilisable.
 
-### Phase 0 — Fondations
-- [ ] Monorepo pnpm, Vite/React/TS, Tailwind, lint, tests
-- [ ] Workflows : `ci`, `bootstrap-firebase`, `deploy-firebase`, `deploy-web`
-- [ ] Firestore/RTDB créés, domaines autorisés, règles « tout fermé »
-- [ ] Hostinger branché sur `deploy`, `.htaccess`, SSL
+### Phase 0 — Fondations ✅
+- [x] Monorepo pnpm, Vite/React/TS, Tailwind, Biome, Vitest
+- [x] Workflows : `ci` (lint, typecheck, tests, tests de règles sur émulateurs, build), `deploy-web`, `firebase` (bootstrap idempotent + diagnostic des permissions + déploiement des règles)
+- [x] Firestore/RTDB/Storage créés, domaine autorisé, règles déployées
+- [x] Hostinger branché, `.htaccess`, SSL
 - ✅ *Critère* : page d'accueil en ligne sur board.manaorbit.app, CI verte
 
-### Phase 1 — Comptes & campagnes
-- [ ] Login Google, profil, avatar
-- [ ] Dashboard, CRUD campagnes, membres/rôles, invitations lien/code
-- [ ] Bibliothèque d'assets (upload, WebP, miniatures, dossiers, tags, quotas)
-- [ ] Design system + layouts + palette `Ctrl+K` (squelette)
+### Phase 1 — Comptes & campagnes ✅
+- [x] Login Google, profil synchronisé
+- [x] Carnet de campagnes (filtres), création (nb joueurs max, modèle de règles), paramètres, archivage, suppression
+- [x] Membres : rôles MJ / co-MJ / joueur / spectateur, changement de rôle, exclusion, départ, nom et couleur par table
+- [x] Invitations par lien (rôle, nb d'utilisations, expiration, désactivation), page « lettre d'invitation »
+- [x] **Sessions** : planification (titre, date/heure), compte à rebours, salle d'attente joueurs, lancement et fin par le MJ, entrée automatique des joueurs
+- [x] Bibliothèque d'assets : upload glisser-déposer, file d'envoi, WebP + miniatures, dossiers imbriqués, tags, recherche, filtres, sélection multiple, détails, sélecteur réutilisable (couverture)
+- [x] Design system « cartographe » + palette `Ctrl+K`
+- [x] Moteur de dés v1 (`packages/engine`) testé — sera branché en phase 2/3
 - ✅ *Critère* : un MJ crée une campagne, upload des images, invite un joueur qui rejoint
 
 ### Phase 2 — Table 2D temps réel
@@ -427,4 +437,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-Réponds aux questions du §10 → je lance la **Phase 0** (scaffold + workflows + bootstrap Firebase + déploiement Hostinger).
+**Phase 2 — Table 2D temps réel** : moteur PixiJS (pan/zoom, grille, calques), scènes depuis la bibliothèque, tokens synchronisés (RTDB pendant le drag → Firestore au dépôt), présence/curseurs/pings, chat + jets de dés branchés sur le moteur. Prérequis : une Cloud Function qui recopie l'appartenance aux campagnes dans la Realtime DB (ses règles ne peuvent pas lire Firestore).

@@ -112,60 +112,73 @@ export function SessionPanel() {
   }
 
   return (
-    <section className="surface relative overflow-hidden p-5">
-      <div className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-gold-500/10 blur-3xl" />
+    <section className="panel panel-ornate relative overflow-hidden [--cut:24px]">
       {status === 'live' ? (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-moss-400 opacity-60" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-moss-400" />
-            </span>
-            <div>
-              <p className="text-xs tracking-widest text-moss-400 uppercase">Partie en cours</p>
-              <h2 className="text-lg text-ink-100">{session.title || 'Session sans titre'}</h2>
-            </div>
+        <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="label-mono flex items-center gap-2 text-verdigris-400">
+              <span className="h-2 w-2 animate-pulse bg-verdigris-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
+              Partie en cours
+            </p>
+            <h2 className="mt-2 text-3xl text-vellum-50">{session.title || 'Session sans titre'}</h2>
           </div>
           <div className="flex gap-2">
             <Link to={tableUrl}>
-              <Button variant="primary" icon={<Play className="h-4 w-4" />}>
+              <Button variant="primary" size="lg" icon={<Play className="h-4 w-4" />}>
                 Rejoindre la table
               </Button>
             </Link>
             {isGM && (
-              <Button variant="danger" icon={<Square className="h-4 w-4" />} onClick={() => setEnding(true)}>
+              <Button
+                variant="danger"
+                size="lg"
+                icon={<Square className="h-4 w-4" />}
+                onClick={() => setEnding(true)}
+              >
                 Terminer
               </Button>
             )}
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs tracking-widest text-gold-400/80 uppercase">Prochaine session</p>
-            {scheduledMs ? (
-              <>
-                <h2 className="text-lg text-ink-100">{session.title || 'Session sans titre'}</h2>
-                <p className="text-sm text-ink-400 first-letter:uppercase">
-                  {formatSessionDate(scheduledMs)}
-                </p>
-              </>
-            ) : (
-              <p className="mt-1 text-sm text-ink-400">
-                {isGM ? 'Aucune session planifiée.' : 'Le MJ n’a pas encore fixé de date.'}
+        <div className="grid md:grid-cols-[1fr_auto]">
+          <div className="flex flex-col gap-5 p-7">
+            <div>
+              <p className="label-mono text-wax-400">Prochaine session</p>
+              {scheduledMs ? (
+                <>
+                  <h2 className="mt-2 text-3xl text-vellum-50">{session.title || 'Session sans titre'}</h2>
+                  <p className="mt-1 text-vellum-300 first-letter:uppercase">
+                    {formatSessionDate(scheduledMs)}
+                  </p>
+                </>
+              ) : (
+                <h2 className="mt-2 text-3xl text-vellum-400 italic">
+                  {isGM ? 'Aucune date fixée' : 'Le MJ n’a pas encore fixé de date'}
+                </h2>
+              )}
+            </div>
+            {isGM && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" icon={<Play className="h-4 w-4" />} loading={busy} onClick={launch}>
+                  Lancer la partie
+                </Button>
+                <Button icon={<CalendarClock className="h-4 w-4" />} onClick={() => setScheduling(true)}>
+                  {scheduledMs ? 'Modifier la date' : 'Planifier'}
+                </Button>
+              </div>
+            )}
+            {!isGM && (
+              <p className="text-sm text-vellum-400">
+                {cd?.past
+                  ? 'L’heure est venue : le MJ va lancer la partie d’un instant à l’autre.'
+                  : 'Tu entreras à la table quand le MJ lancera la partie.'}
               </p>
             )}
           </div>
-          {cd && !cd.past && <CountdownDisplay cd={cd} />}
-          {cd?.past && !isGM && <p className="text-sm text-gold-300">Le MJ va bientôt lancer la partie…</p>}
-          {isGM && (
-            <div className="flex flex-wrap gap-2">
-              <Button icon={<CalendarClock className="h-4 w-4" />} onClick={() => setScheduling(true)}>
-                {scheduledMs ? 'Modifier' : 'Planifier'}
-              </Button>
-              <Button variant="primary" icon={<Play className="h-4 w-4" />} loading={busy} onClick={launch}>
-                Lancer la partie
-              </Button>
+          {cd && !cd.past && (
+            <div className="flex items-center justify-center border-t border-dashed border-night-600 px-8 py-6 md:border-t-0 md:border-l">
+              <CountdownDisplay cd={cd} />
             </div>
           )}
         </div>

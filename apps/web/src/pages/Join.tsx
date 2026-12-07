@@ -92,35 +92,46 @@ export function Join() {
   }
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col items-center gap-6 py-10 text-center">
-      <LogoMark className="h-14 w-14" />
-      <div>
-        <p className="text-xs tracking-[0.3em] text-gold-400/80 uppercase">Tu es invité·e</p>
-        <h1 className="mt-2 text-3xl text-ink-100">{invite.campaignName}</h1>
-        <p className="mt-2 text-ink-400">
-          en tant que <span className="text-gold-300">{ROLE_LABELS[invite.role]}</span>
-        </p>
-      </div>
-      <div className="surface flex w-full items-center gap-3 p-4 text-left">
-        <Avatar name={user.displayName} src={user.photoURL} size={40} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-ink-100">{user.displayName}</p>
-          <p className="text-xs text-ink-400">Tu pourras modifier ton nom de table plus tard.</p>
+    <div className="animate-rise relative mx-auto max-w-xl pt-14 pb-8">
+      {/* Cachet de cire */}
+      <div className="absolute top-4 left-1/2 z-10 flex h-20 w-20 -translate-x-1/2 items-center justify-center">
+        <div className="hex flex h-20 w-20 items-center justify-center bg-wax-600">
+          <div className="hex flex h-16 w-16 items-center justify-center bg-wax-500">
+            <LogoMark className="h-9 w-9" />
+          </div>
         </div>
       </div>
-      <p className="text-sm text-ink-400">
-        Rejoindre la campagne ne te fait pas entrer en jeu : tu patienteras en salle d’attente jusqu’à ce que
-        le MJ lance la partie.
-      </p>
-      <Button
-        size="lg"
-        variant="primary"
-        loading={busy}
-        icon={<DoorOpen className="h-5 w-5" />}
-        onClick={join}
-      >
-        Rejoindre la campagne
-      </Button>
+      <div className="panel panel-ornate relative flex flex-col items-center gap-6 px-8 pt-16 pb-10 text-center [--cut:28px]">
+        <p className="label-mono text-wax-400">Lettre d’invitation</p>
+        <div>
+          <p className="font-display text-lg text-vellum-300 italic">Tu es convié·e à rejoindre</p>
+          <h1 className="mt-2 text-4xl leading-tight text-vellum-50">{invite.campaignName}</h1>
+          <p className="mt-3 text-vellum-300">
+            en qualité de <span className="text-wax-300">{ROLE_LABELS[invite.role]}</span>
+          </p>
+        </div>
+        <div className="rule-double w-full" />
+        <div className="flex w-full items-center gap-3 text-left">
+          <Avatar name={user.displayName} src={user.photoURL} size={44} color="var(--color-vellum-400)" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-vellum-50">{user.displayName}</p>
+            <p className="text-xs text-vellum-400">Ton nom de table sera modifiable ensuite.</p>
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed text-vellum-400">
+          Rejoindre la campagne ne te fait pas encore entrer en jeu : tu patienteras en salle d’attente
+          jusqu’à ce que le MJ lance la partie.
+        </p>
+        <Button
+          size="lg"
+          variant="primary"
+          loading={busy}
+          icon={<DoorOpen className="h-5 w-5" />}
+          onClick={join}
+        >
+          Accepter l’invitation
+        </Button>
+      </div>
     </div>
   );
 }

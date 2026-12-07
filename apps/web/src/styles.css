@@ -1,35 +1,55 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource/cinzel/600.css";
-@import "@fontsource/cinzel/700.css";
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/fraunces/full-italic.css";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * OnlineBoard — identite "table de cartographe"
+ * Encre vert-nuit, velin, cire a cacheter, vert-de-gris.
+ * Formes biseautees (pas d'arrondis), filets fins, lignes de niveau en filigrane.
+ */
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Cinzel", ui-serif, Georgia, serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-ink-950: #0b0a09;
-  --color-ink-900: #13110f;
-  --color-ink-850: #1a1714;
-  --color-ink-800: #221e1a;
-  --color-ink-700: #2f2a24;
-  --color-ink-600: #443d34;
-  --color-ink-400: #8a8173;
-  --color-ink-300: #b3a998;
-  --color-ink-100: #ece6da;
+  --color-night-950: #0a0f0e;
+  --color-night-900: #0f1614;
+  --color-night-850: #131c19;
+  --color-night-800: #18231f;
+  --color-night-700: #24332d;
+  --color-night-600: #34473f;
+  --color-night-500: #52665d;
 
-  --color-gold-300: #f6d58a;
-  --color-gold-400: #e9b949;
-  --color-gold-500: #d29a2a;
-  --color-gold-600: #a8741b;
+  --color-vellum-50: #f7f0e1;
+  --color-vellum-100: #ebe2cd;
+  --color-vellum-200: #d6cab0;
+  --color-vellum-300: #b3a990;
+  --color-vellum-400: #8b8471;
 
-  --color-ember-500: #d9573b;
-  --color-arcane-400: #8f8cf2;
-  --color-moss-400: #7cc08a;
+  --color-wax-300: #f39a7d;
+  --color-wax-400: #ec6a4a;
+  --color-wax-500: #dc4f2f;
+  --color-wax-600: #b43c20;
 
-  --radius-card: 0.875rem;
-  --shadow-glow: 0 0 0 1px rgb(233 185 73 / 0.25), 0 8px 30px -8px rgb(233 185 73 / 0.25);
+  --color-verdigris-300: #8fdcc7;
+  --color-verdigris-400: #5cc0a8;
+  --color-verdigris-500: #3a9a84;
+
+  --color-lapis-400: #8ea6e6;
+  --color-ochre-400: #e2b65c;
+  --color-crimson-500: #e0475f;
+
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #24332d;
 }
 
 @layer base {
@@ -39,37 +59,161 @@
     height: 100%;
   }
   body {
-    @apply bg-ink-950 font-sans text-ink-100 antialiased;
+    @apply bg-night-950 font-sans text-vellum-100 antialiased;
+    font-feature-settings: "ss01", "cv11";
     background-image:
-      radial-gradient(1200px 600px at 10% -10%, rgb(233 185 73 / 0.07), transparent 60%),
-      radial-gradient(900px 500px at 110% 10%, rgb(143 140 242 / 0.06), transparent 60%);
+      radial-gradient(1400px 800px at 85% -20%, rgb(92 192 168 / 0.07), transparent 60%),
+      radial-gradient(1000px 700px at -10% 110%, rgb(220 79 47 / 0.06), transparent 60%), url("/topo.svg");
+    background-size:
+      auto,
+      auto,
+      1200px 1200px;
     background-attachment: fixed;
+  }
+  /* Grain papier */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.045;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   h1,
   h2,
   h3 {
-    @apply font-display tracking-wide;
+    @apply font-display;
+    font-variation-settings:
+      "SOFT" 60,
+      "WONK" 1;
+    letter-spacing: -0.01em;
   }
   ::selection {
-    @apply bg-gold-500/40 text-white;
+    @apply bg-wax-500 text-vellum-50;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-gold-400;
+    outline: 1.5px dashed var(--color-wax-400);
+    outline-offset: 3px;
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-ink-700) transparent;
+    scrollbar-color: var(--color-night-600) transparent;
+  }
+  kbd {
+    @apply border border-night-600 bg-night-800 px-1 font-mono text-[0.85em];
   }
 }
 
 @layer components {
-  .surface {
-    @apply rounded-[var(--radius-card)] border border-ink-700/70 bg-ink-900/80 backdrop-blur-sm;
+  /*
+   * Panneau biseaute : le fond du parent sert de bordure, ::before porte le fond.
+   * Variables : --cut (taille du biseau), --edge (couleur du filet), --fill (fond).
+   */
+  .panel {
+    --cut: 14px;
+    --edge: var(--color-night-700);
+    --fill: rgb(15 22 20 / 0.92);
+    position: relative;
+    isolation: isolate;
+    background: var(--edge);
+    clip-path: polygon(
+      var(--cut) 0,
+      100% 0,
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut)) 100%,
+      0 100%,
+      0 var(--cut)
+    );
+    transition: --edge 0.2s;
   }
-  .gold-text {
-    @apply bg-gradient-to-b from-gold-300 to-gold-500 bg-clip-text text-transparent;
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background: var(--fill);
+    clip-path: polygon(
+      calc(var(--cut) - 0.5px) 0,
+      100% 0,
+      100% calc(100% - var(--cut) + 0.5px),
+      calc(100% - var(--cut) + 0.5px) 100%,
+      0 100%,
+      0 calc(var(--cut) - 0.5px)
+    );
   }
-  .divider-ornament {
-    @apply h-px w-full bg-gradient-to-r from-transparent via-gold-500/40 to-transparent;
+  .panel-hover:hover,
+  .panel-hover:focus-visible {
+    --edge: var(--color-wax-500);
+  }
+  .panel-active {
+    --edge: var(--color-wax-400);
+    --fill: rgb(220 79 47 / 0.08);
+  }
+  /* Filet interieur decoratif (cartouche de carte ancienne) */
+  .panel-ornate::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    pointer-events: none;
+    border: 1px solid rgb(179 169 144 / 0.12);
+    clip-path: polygon(
+      calc(var(--cut) - 4px) 0,
+      100% 0,
+      100% calc(100% - var(--cut) + 4px),
+      calc(100% - var(--cut) + 4px) 100%,
+      0 100%,
+      0 calc(var(--cut) - 4px)
+    );
+  }
+
+  .cut-sm {
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+
+  /* Etiquette technique : mono, majuscules, espacee */
+  .label-mono {
+    @apply font-mono text-[11px] font-medium tracking-[0.14em] text-vellum-400 uppercase;
+  }
+
+  /* Double filet horizontal */
+  .rule-double {
+    height: 4px;
+    border-top: 1px solid var(--color-night-700);
+    border-bottom: 1px solid var(--color-night-700);
+  }
+
+  /* Image "gravure" : duotone sombre pour unifier les couvertures */
+  .engraved {
+    filter: grayscale(0.35) contrast(1.05) brightness(0.85) sepia(0.15);
+  }
+
+  .hex {
+    clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  }
+
+  .hatch {
+    background-image: repeating-linear-gradient(-45deg, rgb(179 169 144 / 0.07) 0 1px, transparent 1px 7px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-rise {
+  animation: rise 0.45s var(--ease-snap) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise {
+    animation: none;
   }
 }

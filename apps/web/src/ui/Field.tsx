@@ -2,20 +2,21 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { useId } from 'react';
 import { cn } from '@/lib/cn';
 
+// Champs "papier" : fond leger, filet inferieur qui s'embrase au focus.
 const base =
-  'w-full rounded-lg border border-ink-700 bg-ink-950/60 px-3 text-sm text-ink-100 placeholder:text-ink-400/70 transition-colors focus:border-gold-500/60 focus:outline-none focus:ring-2 focus:ring-gold-500/20 disabled:opacity-60';
+  'w-full bg-night-950/50 px-3 text-[15px] text-vellum-50 placeholder:text-vellum-400/60 border-0 shadow-[inset_0_-1px_0_var(--color-night-600)] transition-shadow focus:outline-none focus:shadow-[inset_0_-2px_0_var(--color-wax-400)] focus:bg-night-950/80 disabled:opacity-60';
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(base, 'h-10', className)} {...rest} />;
+  return <input className={cn(base, 'h-11', className)} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(base, 'min-h-24 resize-y py-2', className)} {...rest} />;
+  return <textarea className={cn(base, 'min-h-28 resize-y py-2.5 leading-relaxed', className)} {...rest} />;
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(base, 'h-10 cursor-pointer', className)} {...rest}>
+    <select className={cn(base, 'h-11 cursor-pointer [&>option]:bg-night-900', className)} {...rest}>
       {children}
     </select>
   );
@@ -36,15 +37,15 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-xs font-medium tracking-wide text-ink-300 uppercase">
+    <div className={cn('flex flex-col gap-2', className)}>
+      <label htmlFor={id} className="label-mono">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p className="text-xs text-ember-500">{error}</p>
+        <p className="text-xs text-crimson-500">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-ink-400">{hint}</p>
+        <p className="text-xs text-vellum-400">{hint}</p>
       ) : null}
     </div>
   );

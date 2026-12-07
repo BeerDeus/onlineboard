@@ -54,16 +54,16 @@ function Node({
       <div
         {...drop.props}
         className={cn(
-          'group flex items-center gap-1 rounded-md pr-2 text-sm transition-colors',
-          active ? 'bg-gold-500/10 text-gold-300' : 'text-ink-300 hover:bg-ink-800 hover:text-ink-100',
-          drop.over && 'ring-1 ring-gold-400',
+          'group flex items-center gap-1 pr-2 text-sm transition-colors',
+          active ? 'bg-wax-500/10 text-wax-300' : 'text-vellum-300 hover:bg-night-800 hover:text-vellum-100',
+          drop.over && 'ring-1 ring-wax-400',
         )}
         style={{ paddingLeft: depth * 14 + 4 }}
       >
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className={cn('rounded p-0.5', !kids.length && 'invisible')}
+          className={cn(' p-0.5', !kids.length && 'invisible')}
           aria-label={open ? 'Replier' : 'Déplier'}
         >
           <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', (open || inPath) && 'rotate-90')} />
@@ -117,10 +117,10 @@ export function FolderTree({
         type="button"
         onClick={onSelectAll}
         className={cn(
-          'mb-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors',
+          'mb-1 flex w-full items-center gap-2 px-2 py-1.5 text-sm transition-colors',
           current === undefined
-            ? 'bg-gold-500/10 text-gold-300'
-            : 'text-ink-300 hover:bg-ink-800 hover:text-ink-100',
+            ? 'bg-wax-500/10 text-wax-300'
+            : 'text-vellum-300 hover:bg-night-800 hover:text-vellum-100',
         )}
       >
         <Files className="h-4 w-4" /> Tous les fichiers
@@ -130,11 +130,11 @@ export function FolderTree({
         {...drop.props}
         onClick={() => onSelect(null)}
         className={cn(
-          'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors',
+          'flex w-full items-center gap-2 px-2 py-1.5 text-sm transition-colors',
           current === null
-            ? 'bg-gold-500/10 text-gold-300'
-            : 'text-ink-300 hover:bg-ink-800 hover:text-ink-100',
-          drop.over && 'ring-1 ring-gold-400',
+            ? 'bg-wax-500/10 text-wax-300'
+            : 'text-vellum-300 hover:bg-night-800 hover:text-vellum-100',
+          drop.over && 'ring-1 ring-wax-400',
         )}
       >
         <Library className="h-4 w-4" /> Bibliothèque

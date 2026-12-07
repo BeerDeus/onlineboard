@@ -58,7 +58,7 @@ export function TemplatePicker({
   onChange: (t: SystemTemplate) => void;
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {(Object.keys(SYSTEM_TEMPLATES) as SystemTemplate[]).map((key) => {
         const t = SYSTEM_TEMPLATES[key];
         const active = key === value;
@@ -68,16 +68,16 @@ export function TemplatePicker({
             key={key}
             onClick={() => onChange(key)}
             className={cn(
-              'cursor-pointer rounded-lg border p-3 text-left transition-colors',
+              'cursor-pointer border p-3 text-left transition-colors',
               active
-                ? 'border-gold-400/70 bg-gold-500/10'
-                : 'border-ink-700 hover:border-ink-600 hover:bg-ink-800/60',
+                ? 'border-wax-400/70 bg-wax-500/10'
+                : 'border-night-700 hover:border-night-600 hover:bg-night-800/60',
             )}
           >
-            <span className={cn('block text-sm font-medium', active ? 'text-gold-300' : 'text-ink-100')}>
+            <span className={cn('block text-sm font-medium', active ? 'text-wax-300' : 'text-vellum-100')}>
               {t.label}
             </span>
-            <span className="mt-0.5 block text-xs text-ink-400">{t.description}</span>
+            <span className="mt-0.5 block text-xs text-vellum-400">{t.description}</span>
           </button>
         );
       })}

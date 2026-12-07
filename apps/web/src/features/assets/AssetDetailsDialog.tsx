@@ -16,7 +16,7 @@ import { type Folder, flattenTree } from './folders';
 import { TagInput } from './TagInput';
 
 function Preview({ asset }: { asset: Asset }) {
-  const box = 'max-h-[55vh] w-full rounded-lg bg-black/40';
+  const box = 'max-h-[55vh] w-full bg-black/40';
   switch (asset.kind) {
     case 'image':
       return <img src={asset.url} alt={asset.name} className={`${box} object-contain`} />;
@@ -25,8 +25,8 @@ function Preview({ asset }: { asset: Asset }) {
       return <video src={asset.url} controls className={box} preload="metadata" />;
     case 'audio':
       return (
-        <div className="flex flex-col items-center gap-4 rounded-lg bg-ink-950/60 p-8">
-          <AssetThumb asset={asset} className="h-24 w-24 rounded-lg" />
+        <div className="flex flex-col items-center gap-4 bg-night-950/60 p-8">
+          <AssetThumb asset={asset} className="h-24 w-24" />
           {/* biome-ignore lint/a11y/useMediaCaption: sons d'ambiance */}
           <audio src={asset.url} controls className="w-full" preload="metadata" />
         </div>
@@ -35,9 +35,11 @@ function Preview({ asset }: { asset: Asset }) {
       return <iframe src={asset.url} title={asset.name} className={`${box} h-[55vh]`} />;
     default:
       return (
-        <div className="flex flex-col items-center gap-3 rounded-lg bg-ink-950/60 p-8 text-center">
-          <AssetThumb asset={asset} className="h-28 w-28 rounded-lg" />
-          <p className="text-sm text-ink-400">L’aperçu 3D interactif arrive avec le module 3D (phase 6).</p>
+        <div className="flex flex-col items-center gap-3 bg-night-950/60 p-8 text-center">
+          <AssetThumb asset={asset} className="h-28 w-28" />
+          <p className="text-sm text-vellum-400">
+            L’aperçu 3D interactif arrive avec le module 3D (phase 6).
+          </p>
         </div>
       );
   }
@@ -110,8 +112,8 @@ export function AssetDetailsDialog({
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
             {info.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-ink-400">{k}</dt>
-                <dd className="truncate text-right text-ink-100">{v}</dd>
+                <dt className="text-vellum-400">{k}</dt>
+                <dd className="truncate text-right text-vellum-100">{v}</dd>
               </div>
             ))}
           </dl>

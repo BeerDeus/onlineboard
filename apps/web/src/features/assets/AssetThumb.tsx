@@ -27,13 +27,13 @@ export function AssetThumb({ asset, className }: { asset: Asset; className?: str
           className="h-full w-full object-contain"
         />
       ) : (
-        <div className="flex flex-col items-center gap-1 text-ink-400">
+        <div className="flex flex-col items-center gap-1 text-vellum-400">
           <Icon className="h-8 w-8" />
           <span className="font-mono text-[10px] uppercase">{fileExtension(asset.storagePath)}</span>
         </div>
       )}
       {asset.duration !== null && (
-        <span className="absolute right-1 bottom-1 rounded bg-black/70 px-1 font-mono text-[10px] text-ink-100">
+        <span className="absolute right-1 bottom-1 bg-black/70 px-1 font-mono text-[10px] text-vellum-100">
           {formatDuration(asset.duration)}
         </span>
       )}

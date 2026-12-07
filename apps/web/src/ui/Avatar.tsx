@@ -1,6 +1,7 @@
 import { cn } from '@/lib/cn';
 import { hueFrom, initials } from '@/lib/format';
 
+/** Avatar hexagonal (comme un de), liseré a la couleur du membre. */
 export function Avatar({
   name,
   src,
@@ -14,29 +15,29 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
-  const style = { width: size, height: size, fontSize: size * 0.4 };
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={name}
-        referrerPolicy="no-referrer"
-        className={cn('shrink-0 rounded-full object-cover ring-1 ring-ink-600', className)}
-        style={{ ...style, ...(color ? { boxShadow: `0 0 0 2px ${color}` } : {}) }}
-      />
-    );
-  }
+  const ring = color ?? 'var(--color-night-600)';
   return (
     <span
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white',
-        className,
-      )}
-      style={{ ...style, background: color ?? `hsl(${hueFrom(name)} 45% 35%)` }}
       role="img"
       aria-label={name}
+      className={cn('hex inline-flex shrink-0 items-center justify-center', className)}
+      style={{ width: size, height: size, background: ring }}
     >
-      {initials(name) || '?'}
+      <span
+        className="hex flex items-center justify-center overflow-hidden font-display font-semibold text-vellum-50"
+        style={{
+          width: size - 4,
+          height: size - 4,
+          fontSize: size * 0.36,
+          background: src ? undefined : `hsl(${hueFrom(name)} 28% 24%)`,
+        }}
+      >
+        {src ? (
+          <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+        ) : (
+          initials(name) || '?'
+        )}
+      </span>
     </span>
   );
 }

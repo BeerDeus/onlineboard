@@ -25,11 +25,11 @@ export function TagInput({
     }
   };
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-950/60 px-2 py-1.5 focus-within:border-gold-500/60">
+    <div className="flex min-h-10 flex-wrap items-center gap-1.5 border border-night-700 bg-night-950/60 px-2 py-1.5 focus-within:border-wax-500/60">
       {value.map((t) => (
         <span
           key={t}
-          className="inline-flex items-center gap-1 rounded-full bg-ink-800 px-2 py-0.5 text-xs text-ink-100"
+          className="inline-flex items-center gap-1 bg-night-800 px-2 py-0.5 text-xs text-vellum-100"
         >
           #{t}
           <button
@@ -37,7 +37,7 @@ export function TagInput({
             onClick={() => onChange(value.filter((x) => x !== t))}
             aria-label={`Retirer ${t}`}
           >
-            <X className="h-3 w-3 text-ink-400 hover:text-ink-100" />
+            <X className="h-3 w-3 text-vellum-400 hover:text-vellum-100" />
           </button>
         </span>
       ))}
@@ -47,7 +47,7 @@ export function TagInput({
         onKeyDown={onKey}
         onBlur={add}
         placeholder={value.length ? '' : 'carte, donjon, boss…'}
-        className="min-w-24 flex-1 bg-transparent text-sm text-ink-100 outline-none placeholder:text-ink-400/70"
+        className="min-w-24 flex-1 bg-transparent text-sm text-vellum-100 outline-none placeholder:text-vellum-400/70"
         aria-label="Ajouter un tag"
       />
     </div>

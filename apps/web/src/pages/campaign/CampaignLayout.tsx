@@ -12,12 +12,13 @@ import {
   useMembers,
 } from '@/features/campaigns/hooks';
 import { errorMessage } from '@/lib/errors';
+import { STATUS_TONE } from '@/lib/tones';
 import { Avatar } from '@/ui/Avatar';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { FullPageSpinner } from '@/ui/Spinner';
-import { TabLinks } from '@/ui/Tabs';
+import { RailNav } from '@/ui/Tabs';
 
 export function CampaignLayout() {
   const { cid } = useParams();
@@ -65,65 +66,64 @@ export function CampaignLayout() {
   );
 }
 
-/** En-tete + onglets de la campagne. */
+/** Rail lateral (couverture, identite, navigation numerotee) + contenu. */
 export function CampaignHub() {
   const ctx = useCampaignContext();
   const { campaign: c, isGM } = ctx;
   const base = `/app/c/${c.id}`;
+  const cta = c.status === 'live' ? 'Rejoindre la table' : isGM ? 'Préparer la table' : 'Salle d’attente';
 
   return (
-    <div className="flex flex-col gap-6">
-      <Link
-        to="/app"
-        className="inline-flex w-fit items-center gap-1 text-sm text-ink-400 hover:text-ink-100"
-      >
-        <ChevronLeft className="h-4 w-4" /> Mes campagnes
-      </Link>
-
-      <section className="surface overflow-hidden">
-        <div className="relative">
-          <CampaignCover campaign={c} className="h-40 w-full sm:h-52" />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink-900 via-ink-900/40 to-transparent" />
-          <div className="absolute right-0 bottom-0 left-0 flex flex-col gap-3 p-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                <Badge tone={c.status === 'live' ? 'moss' : c.status === 'archived' ? 'neutral' : 'arcane'}>
-                  {CAMPAIGN_STATUS_LABELS[c.status]}
-                </Badge>
-                <Badge tone={isGM ? 'gold' : 'neutral'}>{ROLE_LABELS[ctx.me.role]}</Badge>
-              </div>
-              <h1 className="text-2xl text-ink-100 sm:text-3xl">{c.name}</h1>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="flex -space-x-2">
-                {ctx.members.slice(0, 6).map((m) => (
-                  <Avatar key={m.id} name={m.displayName} src={m.photoURL} color={m.color} size={30} />
+    <div className="grid gap-8 lg:grid-cols-[17rem_1fr] xl:gap-12">
+      <aside className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+        <Link
+          to="/app"
+          className="label-mono inline-flex w-fit items-center gap-1.5 transition-colors hover:text-vellum-100"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" /> Carnet de campagnes
+        </Link>
+        <div className="panel panel-ornate p-1.5 [--cut:18px]">
+          <div className="relative">
+            <CampaignCover campaign={c} className="aspect-[4/3] w-full" />
+            <span className="absolute right-2 bottom-2">
+              <Badge tone={STATUS_TONE[c.status]} tilt>
+                {CAMPAIGN_STATUS_LABELS[c.status]}
+              </Badge>
+            </span>
+          </div>
+          <div className="flex flex-col gap-3 px-3 pt-4 pb-3">
+            <p className="label-mono text-[10px]">{ROLE_LABELS[ctx.me.role]}</p>
+            <h1 className="text-[1.7rem] leading-[1.05] text-vellum-50">{c.name}</h1>
+            <div className="flex items-center gap-2">
+              <div className="flex -space-x-1.5">
+                {ctx.members.slice(0, 7).map((m) => (
+                  <Avatar key={m.id} name={m.displayName} src={m.photoURL} color={m.color} size={28} />
                 ))}
               </div>
-              <Link to={`${base}/table`}>
-                <Button variant="primary" icon={<Play className="h-4 w-4" />}>
-                  {c.status === 'live'
-                    ? 'Rejoindre la table'
-                    : isGM
-                      ? 'Préparer la table'
-                      : 'Salle d’attente'}
-                </Button>
-              </Link>
+              <span className="font-mono text-[11px] text-vellum-400">
+                {String(c.playerCount).padStart(2, '0')}/{String(c.maxPlayers).padStart(2, '0')} PJ
+              </span>
             </div>
+            <Link to={`${base}/table`} className="mt-1">
+              <Button variant="primary" className="w-full" icon={<Play className="h-4 w-4" />}>
+                {cta}
+              </Button>
+            </Link>
           </div>
         </div>
+        <RailNav
+          items={[
+            { to: base, label: 'Aperçu', end: true },
+            { to: `${base}/library`, label: 'Bibliothèque', hidden: !isGM },
+            { to: `${base}/members`, label: 'Membres', meta: String(ctx.members.length).padStart(2, '0') },
+            { to: `${base}/invites`, label: 'Invitations', hidden: !isGM },
+            { to: `${base}/settings`, label: 'Paramètres', hidden: !isGM },
+          ]}
+        />
+      </aside>
+      <section className="min-w-0 animate-rise">
+        <Outlet />
       </section>
-
-      <TabLinks
-        tabs={[
-          { to: base, label: 'Aperçu', end: true },
-          { to: `${base}/library`, label: 'Bibliothèque', hidden: !isGM },
-          { to: `${base}/members`, label: `Membres (${ctx.members.length})` },
-          { to: `${base}/invites`, label: 'Invitations', hidden: !isGM },
-          { to: `${base}/settings`, label: 'Paramètres', hidden: !isGM },
-        ]}
-      />
-      <Outlet />
     </div>
   );
 }

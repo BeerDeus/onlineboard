@@ -109,19 +109,16 @@ function FolderNameDialog({
 function StorageGauge({ used }: { used: number }) {
   const pct = Math.min(100, (used / CAMPAIGN_STORAGE_QUOTA) * 100);
   return (
-    <div className="flex flex-col gap-1.5 text-xs text-ink-400">
+    <div className="flex flex-col gap-1.5 text-xs text-vellum-400">
       <div className="flex justify-between">
         <span>Stockage</span>
         <span>
           {formatBytes(used)} / {formatBytes(CAMPAIGN_STORAGE_QUOTA)}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-ink-800">
+      <div className="h-1.5 overflow-hidden bg-night-800">
         <div
-          className={cn(
-            'h-full rounded-full',
-            pct > 90 ? 'bg-ember-500' : 'bg-gradient-to-r from-gold-600 to-gold-400',
-          )}
+          className={cn('h-full', pct > 90 ? 'bg-crimson-500' : 'bg-gradient-to-r from-wax-600 to-wax-400')}
           style={{ width: `${Math.max(pct, 1)}%` }}
         />
       </div>
@@ -256,7 +253,7 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
   }, [mode, visible, selected.size]);
 
   if (assets.loading || folderSub.loading) return <FullPageSpinner />;
-  if (assets.error) return <p className="text-sm text-ember-500">{errorMessage(assets.error)}</p>;
+  if (assets.error) return <p className="text-sm text-crimson-500">{errorMessage(assets.error)}</p>;
 
   const breadcrumb = pathTo(folders, folderId);
   const kindChoices = (Object.keys(ASSET_KIND_LABELS) as AssetKind[]).filter(
@@ -285,7 +282,7 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
             e.target.value = '';
           }}
         />
-        <div className="surface p-2">
+        <div className="panel p-2">
           <FolderTree
             folders={folders}
             current={flat ? undefined : folderId}
@@ -296,17 +293,17 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
           <button
             type="button"
             onClick={() => setFolderDialog({ mode: 'create' })}
-            className="mt-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+            className="mt-1 flex w-full items-center gap-2 px-2 py-1.5 text-sm text-vellum-400 hover:bg-night-800 hover:text-vellum-100"
           >
             <FolderPlus className="h-4 w-4" /> Nouveau dossier
           </button>
         </div>
         <StorageGauge used={used} />
         {mode === 'manage' && (
-          <p className="hidden text-xs leading-relaxed text-ink-400/80 lg:block">
+          <p className="hidden text-xs leading-relaxed text-vellum-400/80 lg:block">
             Glisse des fichiers n’importe où sur la page pour les importer. Glisse des fichiers sur un dossier
-            pour les y ranger. <kbd className="text-ink-300">Maj</kbd>/
-            <kbd className="text-ink-300">Ctrl</kbd>+clic pour une sélection multiple.
+            pour les y ranger. <kbd className="text-vellum-300">Maj</kbd>/
+            <kbd className="text-vellum-300">Ctrl</kbd>+clic pour une sélection multiple.
           </p>
         )}
       </aside>
@@ -319,34 +316,36 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
               type="button"
               onClick={() => setFolderId(null)}
               className={cn(
-                'rounded px-1.5 py-0.5 hover:bg-ink-800',
-                !folderId ? 'text-ink-100' : 'text-ink-400',
+                ' px-1.5 py-0.5 hover:bg-night-800',
+                !folderId ? 'text-vellum-100' : 'text-vellum-400',
               )}
             >
               Bibliothèque
             </button>
             {breadcrumb.map((f) => (
               <span key={f.id} className="flex items-center gap-1">
-                <ChevronRight className="h-3.5 w-3.5 text-ink-600" />
+                <ChevronRight className="h-3.5 w-3.5 text-night-600" />
                 <button
                   type="button"
                   onClick={() => setFolderId(f.id)}
                   className={cn(
-                    'rounded px-1.5 py-0.5 hover:bg-ink-800',
-                    f.id === folderId ? 'text-ink-100' : 'text-ink-400',
+                    ' px-1.5 py-0.5 hover:bg-night-800',
+                    f.id === folderId ? 'text-vellum-100' : 'text-vellum-400',
                   )}
                 >
                   {f.name}
                 </button>
               </span>
             ))}
-            {flat && !searching && <span className="ml-2 text-ink-400">— tous les fichiers</span>}
-            {searching && <span className="ml-2 text-ink-400">— recherche dans toute la bibliothèque</span>}
+            {flat && !searching && <span className="ml-2 text-vellum-400">— tous les fichiers</span>}
+            {searching && (
+              <span className="ml-2 text-vellum-400">— recherche dans toute la bibliothèque</span>
+            )}
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-vellum-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -366,7 +365,7 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                 <option value="name">Nom</option>
                 <option value="size">Taille</option>
               </Select>
-              <div className="flex rounded-lg border border-ink-700">
+              <div className="flex border border-night-700">
                 {(['grid', 'list'] as const).map((v) => (
                   <button
                     key={v}
@@ -374,8 +373,8 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                     onClick={() => setView(v)}
                     aria-label={v === 'grid' ? 'Vue grille' : 'Vue liste'}
                     className={cn(
-                      'px-2.5 first:rounded-l-lg last:rounded-r-lg',
-                      view === v ? 'bg-ink-800 text-gold-300' : 'text-ink-400 hover:text-ink-100',
+                      'px-2.5',
+                      view === v ? 'bg-night-800 text-wax-300' : 'text-vellum-400 hover:text-vellum-100',
                     )}
                   >
                     {v === 'grid' ? <LayoutGrid className="h-4 w-4" /> : <List className="h-4 w-4" />}
@@ -393,10 +392,10 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                   type="button"
                   onClick={() => setKind(k)}
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors',
+                    'inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1 text-xs transition-colors',
                     kind === k
-                      ? 'border-gold-500/50 bg-gold-500/10 text-gold-300'
-                      : 'border-ink-700 text-ink-400 hover:text-ink-100',
+                      ? 'border-wax-500/50 bg-wax-500/10 text-wax-300'
+                      : 'border-night-700 text-vellum-400 hover:text-vellum-100',
                   )}
                 >
                   {k !== 'all' && <AssetKindIcon kind={k} className="h-3.5 w-3.5" />}
@@ -408,8 +407,8 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
         </div>
 
         {selected.size > 0 && mode === 'manage' && (
-          <div className="sticky top-16 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-gold-500/30 bg-ink-900/95 px-3 py-2 backdrop-blur">
-            <span className="text-sm text-gold-300">{selected.size} sélectionné(s)</span>
+          <div className="sticky top-16 z-10 flex flex-wrap items-center gap-2 border border-wax-500/30 bg-night-900/95 px-3 py-2 backdrop-blur">
+            <span className="text-sm text-wax-300">{selected.size} sélectionné(s)</span>
             <Select
               value=""
               onChange={(e) => move([...selected], e.target.value === '__root' ? null : e.target.value)}
@@ -465,9 +464,9 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
-            className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border-2 border-dashed border-ink-700 px-6 py-16 text-center text-ink-400 transition-colors hover:border-gold-500/50 hover:text-ink-100"
+            className="flex flex-col items-center gap-3 border-2 border-dashed border-night-700 px-6 py-16 text-center text-vellum-400 transition-colors hover:border-wax-500/50 hover:text-vellum-100"
           >
-            <Upload className="h-8 w-8 text-gold-400" />
+            <Upload className="h-8 w-8 text-wax-400" />
             <span className="text-sm">
               {searching || kind !== 'all'
                 ? 'Aucun fichier ne correspond.'
@@ -484,16 +483,16 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                   onDragStart={(e) => onDragStart(e, a)}
                   onClick={(e) => onCardClick(e, a)}
                   className={cn(
-                    'surface flex w-full cursor-pointer flex-col overflow-hidden text-left transition-all hover:border-gold-500/40',
-                    selected.has(a.id) && 'border-gold-400 ring-1 ring-gold-400',
+                    'panel flex w-full cursor-pointer flex-col overflow-hidden text-left transition-all panel-hover',
+                    selected.has(a.id) && 'panel-active',
                   )}
                 >
                   <AssetThumb asset={a} className="aspect-square w-full" />
                   <span className="flex flex-col gap-0.5 p-2">
-                    <span className="truncate text-xs text-ink-100" title={a.name}>
+                    <span className="truncate text-xs text-vellum-100" title={a.name}>
                       {a.name}
                     </span>
-                    <span className="text-[11px] text-ink-400">{formatBytes(a.size)}</span>
+                    <span className="text-[11px] text-vellum-400">{formatBytes(a.size)}</span>
                   </span>
                 </button>
                 {mode === 'manage' && (
@@ -503,7 +502,7 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                     onChange={() => toggle(a.id)}
                     aria-label={`Sélectionner ${a.name}`}
                     className={cn(
-                      'absolute top-2 left-2 h-4.5 w-4.5 cursor-pointer accent-gold-400 transition-opacity',
+                      'absolute top-2 left-2 h-4.5 w-4.5 cursor-pointer accent-wax-400 transition-opacity',
                       selected.has(a.id)
                         ? 'opacity-100'
                         : 'opacity-0 group-hover:opacity-100 focus:opacity-100',
@@ -514,7 +513,7 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
             ))}
           </div>
         ) : (
-          <div className="surface divide-y divide-ink-800">
+          <div className="panel divide-y divide-night-800">
             {visible.map((a) => (
               <button
                 type="button"
@@ -523,15 +522,15 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
                 onDragStart={(e) => onDragStart(e, a)}
                 onClick={(e) => onCardClick(e, a)}
                 className={cn(
-                  'flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left hover:bg-ink-800/60',
-                  selected.has(a.id) && 'bg-gold-500/10',
+                  'flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left hover:bg-night-800/60',
+                  selected.has(a.id) && 'bg-wax-500/10',
                 )}
               >
-                <AssetThumb asset={a} className="h-10 w-10 shrink-0 rounded" />
-                <span className="min-w-0 flex-1 truncate text-sm text-ink-100">{a.name}</span>
-                <span className="hidden text-xs text-ink-400 sm:block">{ASSET_KIND_LABELS[a.kind]}</span>
-                <span className="w-16 text-right text-xs text-ink-400">{formatBytes(a.size)}</span>
-                <span className="hidden w-28 text-right text-xs text-ink-400 md:block">
+                <AssetThumb asset={a} className="h-10 w-10 shrink-0" />
+                <span className="min-w-0 flex-1 truncate text-sm text-vellum-100">{a.name}</span>
+                <span className="hidden text-xs text-vellum-400 sm:block">{ASSET_KIND_LABELS[a.kind]}</span>
+                <span className="w-16 text-right text-xs text-vellum-400">{formatBytes(a.size)}</span>
+                <span className="hidden w-28 text-right text-xs text-vellum-400 md:block">
                   {relativeTime(a.createdAt)}
                 </span>
               </button>
@@ -541,11 +540,11 @@ export function AssetBrowser({ cid, mode = 'manage', kinds, onPick }: AssetBrows
       </section>
 
       {dropping && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-ink-950/80 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-gold-400 px-16 py-12 text-gold-300">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-night-950/80 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 border-2 border-dashed border-wax-400 px-16 py-12 text-wax-300">
             <Upload className="h-10 w-10" />
             <p className="font-display text-xl">Déposer pour importer</p>
-            <p className="text-sm text-ink-300">dans « {breadcrumb.at(-1)?.name ?? 'Bibliothèque'} »</p>
+            <p className="text-sm text-vellum-300">dans « {breadcrumb.at(-1)?.name ?? 'Bibliothèque'} »</p>
           </div>
         </div>
       )}
@@ -638,8 +637,8 @@ function FolderTile({
         }
       }}
       className={cn(
-        'surface group flex items-center gap-2 py-1 pr-1 pl-3 transition-colors hover:border-gold-500/40',
-        over && 'border-gold-400 bg-gold-500/10',
+        'panel group flex items-center gap-2 py-1 pr-1 pl-3 transition-colors panel-hover',
+        over && 'panel-active',
       )}
     >
       <button
@@ -647,10 +646,10 @@ function FolderTile({
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
       >
-        <FolderIcon className="h-5 w-5 shrink-0 text-gold-400" />
+        <FolderIcon className="h-5 w-5 shrink-0 text-wax-400" />
         <span className="min-w-0">
-          <span className="block truncate text-sm text-ink-100">{folder.name}</span>
-          <span className="block text-[11px] text-ink-400">{count} fichier(s)</span>
+          <span className="block truncate text-sm text-vellum-100">{folder.name}</span>
+          <span className="block text-[11px] text-vellum-400">{count} fichier(s)</span>
         </span>
       </button>
       <Menu>

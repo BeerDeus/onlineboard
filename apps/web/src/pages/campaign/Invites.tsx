@@ -19,13 +19,14 @@ import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { Field, Input, Select } from '@/ui/Field';
+import { PageHeader } from '@/ui/PageHeader';
 import { FullPageSpinner } from '@/ui/Spinner';
 
 const STATE_LABEL = {
-  ok: ['Active', 'moss'],
+  ok: ['Active', 'verdigris'],
   inactive: ['Désactivée', 'neutral'],
-  expired: ['Expirée', 'ember'],
-  exhausted: ['Épuisée', 'ember'],
+  expired: ['Expirée', 'crimson'],
+  exhausted: ['Épuisée', 'crimson'],
 } as const;
 
 function CopyButton({ text }: { text: string }) {
@@ -77,7 +78,10 @@ function NewInviteForm() {
   }
 
   return (
-    <form onSubmit={submit} className="surface grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+    <form
+      onSubmit={submit}
+      className="panel panel-ornate grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-5 lg:items-end [--cut:18px]"
+    >
       <Field label="Rôle">
         {(id) => (
           <Select id={id} value={role} onChange={(e) => setRole(e.target.value as InvitableRole)}>
@@ -133,10 +137,15 @@ export function Invites() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Lettres d’invitation"
+        title="Invitations"
+        description="Un lien fait entrer dans la campagne, pas encore en jeu : les joueurs patienteront en salle d’attente jusqu’à ce que tu lances la partie."
+      />
       <NewInviteForm />
       {campaign.playerCount >= campaign.maxPlayers && (
-        <p className="rounded-lg border border-ember-500/30 bg-ember-500/10 px-4 py-2 text-sm text-ember-500">
+        <p className=" border border-crimson-500/30 bg-crimson-500/10 px-4 py-2 text-sm text-crimson-500">
           La table est complète ({campaign.playerCount}/{campaign.maxPlayers}) : les nouveaux joueurs ne
           pourront pas rejoindre. Augmente la limite dans les paramètres.
         </p>
@@ -152,7 +161,7 @@ export function Invites() {
           description="Crée un lien et partage-le à tes joueurs (Discord, SMS…)."
         />
       ) : (
-        <div className="surface divide-y divide-ink-700/60">
+        <div className="panel divide-y divide-night-700/60">
           {data.map((inv) => {
             const st = inviteState(inv);
             const [label, tone] = STATE_LABEL[st];
@@ -160,16 +169,16 @@ export function Invites() {
               <div key={inv.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-ink-100">
+                    <span className="text-sm font-medium text-vellum-100">
                       {inv.label || ROLE_LABELS[inv.role]}
                     </span>
                     <Badge tone={tone}>{label}</Badge>
                     {inv.label && <Badge>{ROLE_LABELS[inv.role]}</Badge>}
                   </div>
-                  <p className="mt-1 truncate font-mono text-xs text-ink-400">
+                  <p className="mt-1 truncate font-mono text-xs text-vellum-400">
                     {inviteUrl(campaign.id, inv.id)}
                   </p>
-                  <p className="mt-0.5 text-xs text-ink-400">
+                  <p className="mt-0.5 text-xs text-vellum-400">
                     {inv.uses} utilisation{inv.uses > 1 ? 's' : ''}
                     {inv.maxUses > 0 && ` / ${inv.maxUses}`} ·{' '}
                     {inv.expiresAt ? `expire le ${formatDate(inv.expiresAt)}` : 'sans expiration'}
@@ -188,7 +197,7 @@ export function Invites() {
                       )
                     }
                   >
-                    <Power className={inv.active ? 'h-4 w-4 text-moss-400' : 'h-4 w-4'} />
+                    <Power className={inv.active ? 'h-4 w-4 text-verdigris-400' : 'h-4 w-4'} />
                   </Button>
                   <Button
                     size="icon"
