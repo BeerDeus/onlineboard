@@ -104,7 +104,7 @@ export function CampaignHub() {
                 {String(c.playerCount).padStart(2, '0')}/{String(c.maxPlayers).padStart(2, '0')} PJ
               </span>
             </div>
-            <Link to={`${base}/table`} className="mt-1">
+            <Link to={`/play/${c.id}`} className="mt-1">
               <Button variant="primary" className="w-full" icon={<Play className="h-4 w-4" />}>
                 {cta}
               </Button>

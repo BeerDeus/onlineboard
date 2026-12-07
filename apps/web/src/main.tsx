@@ -13,8 +13,8 @@ createRoot(document.getElementById('root')!).render(
     <RouterProvider router={router} />
     <Toaster
       theme="dark"
-      position="top-right"
-      offset={84}
+      position="bottom-center"
+      offset={24}
       toastOptions={{
         unstyled: true,
         classNames: {

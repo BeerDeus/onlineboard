@@ -6,6 +6,7 @@ import { SessionPanel } from '@/features/session/SessionPanel';
 import { formatDate } from '@/lib/format';
 import { Eyebrow } from '@/ui/Eyebrow';
 
+/** `TABLE` = lien vers la table plein ecran de la campagne. */
 const WORKSHOPS: Array<{ title: string; text: string; to?: string; phase?: string }> = [
   { title: 'Bibliothèque', text: 'Images, cartes, modèles 3D, sons et documents.', to: 'library' },
   {
@@ -103,7 +104,7 @@ export function Overview() {
                 <li key={w.title} className="border-b border-night-700">
                   {w.to ? (
                     <Link
-                      to={w.to}
+                      to={w.to === 'TABLE' ? `/play/${campaign.id}` : w.to}
                       className="flex items-center gap-4 px-2 py-4 transition-colors hover:bg-night-850 hover:shadow-[inset_3px_0_0_var(--color-wax-400)]"
                     >
                       {row}

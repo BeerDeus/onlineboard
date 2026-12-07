@@ -95,7 +95,7 @@ export function SessionPanel() {
   const [scheduling, setScheduling] = useState(false);
   const [ending, setEnding] = useState(false);
   const [busy, setBusy] = useState(false);
-  const tableUrl = `/app/c/${campaign.id}/table`;
+  const tableUrl = `/play/${campaign.id}`;
 
   if (status === 'archived') return null;
 

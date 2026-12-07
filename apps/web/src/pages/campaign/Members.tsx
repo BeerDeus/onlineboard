@@ -181,7 +181,7 @@ export function Members() {
         onConfirm={async () => {
           if (!kick) return;
           try {
-            await removeMember(campaign.id, kick.id, kick.role);
+            await removeMember(campaign.id, kick.id, kick.role, { uid: me.id, isOwner });
             toast.success('Membre exclu.');
           } catch (e) {
             toast.error(errorMessage(e));

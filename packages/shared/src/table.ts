@@ -1,0 +1,183 @@
+import type { TimestampLike } from './models';
+
+// ======================= Scenes =======================
+
+export const GRID_TYPES = ['square', 'hex-pointy', 'hex-flat', 'none'] as const;
+export type GridType = (typeof GRID_TYPES)[number];
+export const GRID_TYPE_LABELS: Record<GridType, string> = {
+  square: 'Carrés',
+  'hex-pointy': 'Hexagones (pointe en haut)',
+  'hex-flat': 'Hexagones (plat en haut)',
+  none: 'Aucune',
+};
+
+export const DISTANCE_UNITS = ['m', 'ft', 'case', 'km', 'mi'] as const;
+export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
+
+export interface GridSettings {
+  type: GridType;
+  /** Taille d'une case en pixels de scene. */
+  size: number;
+  offsetX: number;
+  offsetY: number;
+  color: string;
+  /** 0..1 */
+  opacity: number;
+  unit: DistanceUnit;
+  /** Distance representee par une case (ex. 1,5 m). */
+  unitPerCell: number;
+}
+
+export interface SceneBackground {
+  assetId: string;
+  url: string;
+  kind: 'image' | 'video';
+}
+
+export interface Scene {
+  name: string;
+  background: SceneBackground | null;
+  /** Dimensions de la scene en pixels. */
+  width: number;
+  height: number;
+  bgColor: string;
+  grid: GridSettings;
+  /** Les joueurs peuvent-ils dessiner sur cette scene ? */
+  playersCanDraw: boolean;
+  sortKey: number;
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
+export const DEFAULT_GRID: GridSettings = {
+  type: 'square',
+  size: 70,
+  offsetX: 0,
+  offsetY: 0,
+  color: '#ebe2cd',
+  opacity: 0.18,
+  unit: 'm',
+  unitPerCell: 1.5,
+};
+
+export const SCENE_LIMITS = { minSize: 200, maxSize: 16384, minCell: 16, maxCell: 400 } as const;
+
+// ======================= Tokens =======================
+
+export const TOKEN_LAYERS = ['token', 'object'] as const;
+export type TokenLayer = (typeof TOKEN_LAYERS)[number];
+
+export interface TokenBar {
+  value: number;
+  max: number;
+  /** Visible par les joueurs non proprietaires. */
+  public: boolean;
+}
+
+export interface Token {
+  name: string;
+  imageUrl: string | null;
+  assetId: string | null;
+  /** Centre du jeton en pixels de scene. */
+  x: number;
+  y: number;
+  /** Taille en cases. */
+  size: number;
+  rotation: number;
+  layer: TokenLayer;
+  /** Masque aux joueurs. */
+  hidden: boolean;
+  /** Verrouille : non deplacable (sauf MJ). */
+  locked: boolean;
+  /** Joueurs autorises a deplacer le jeton. */
+  ownerIds: string[];
+  color: string;
+  showName: boolean;
+  bar: TokenBar | null;
+  conditions: string[];
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
+export const TOKEN_CONDITIONS = [
+  'à terre',
+  'aveuglé',
+  'charmé',
+  'empoisonné',
+  'effrayé',
+  'entravé',
+  'étourdi',
+  'invisible',
+  'inconscient',
+  'paralysé',
+  'concentré',
+  'béni',
+] as const;
+
+// ======================= Dessins =======================
+
+export interface Drawing {
+  kind: 'free' | 'line';
+  /** Coordonnees aplaties [x0, y0, x1, y1, ...] en pixels de scene. */
+  points: number[];
+  color: string;
+  width: number;
+  authorId: string;
+  createdAt: TimestampLike;
+}
+
+export const DRAWING_MAX_POINTS = 2000;
+
+// ======================= Chat & jets =======================
+
+export interface ChatDie {
+  v: number;
+  /** d = ecarte, x = explose, s = succes, f = echec, c = critique +, k = critique - */
+  f?: string;
+}
+
+export interface ChatRoll {
+  expression: string;
+  total: number;
+  breakdown: string;
+  groups: Array<{ notation: string; sides: number | 'F'; dice: ChatDie[]; pool: boolean }>;
+  crit: 'success' | 'failure' | null;
+}
+
+export interface ChatMessage {
+  authorId: string;
+  authorName: string;
+  color: string;
+  kind: 'text' | 'roll' | 'system';
+  text: string;
+  roll: ChatRoll | null;
+  /** ['*'] = public ; sinon uid autorises (auteur inclus). */
+  visibleTo: string[];
+  /** Destinataires affiches (chuchotement / jet secret). */
+  whisperNames: string[];
+  createdAt: TimestampLike;
+}
+
+export const CHAT_MAX_LENGTH = 2000;
+
+// ======================= Etat de table =======================
+
+export interface ForcedView {
+  sceneId: string;
+  x: number;
+  y: number;
+  scale: number;
+  /** Horodatage client (ms) pour declencher le recentrage. */
+  nonce: number;
+}
+
+export interface TableState {
+  /** Scene montree aux joueurs. */
+  activeSceneId: string | null;
+  forcedView: ForcedView | null;
+}
+
+/** Cle d'acces aux canaux temps reel (Realtime Database) d'une campagne. */
+export interface RealtimeSecret {
+  key: string;
+}

@@ -24,6 +24,8 @@ import {
 } from 'firebase/firestore';
 import { purgeLibrary } from '@/features/assets/api';
 import type { SessionUser } from '@/features/auth/store';
+import { purgeTable } from '@/features/table/api';
+import { writeRealtimeKey } from '@/features/table/realtime';
 import { db } from '@/lib/firebase';
 
 export const MEMBER_COLORS = [
@@ -131,6 +133,8 @@ export async function createCampaign(user: SessionUser, input: NewCampaignInput)
     joinedAt: serverTimestamp(),
   });
   await batch.commit();
+  // Canaux temps reel de la table (non bloquant : recree a l'ouverture de la table si besoin)
+  await writeRealtimeKey(ref.id, user.uid).catch((e) => console.warn('[realtime] cle non creee', e));
   return ref.id;
 }
 
@@ -172,6 +176,7 @@ export async function endSession(cid: string): Promise<void> {
 export async function deleteCampaign(cid: string): Promise<void> {
   // La bibliotheque d'abord : il faut encore etre MJ (membre) pour la purger.
   await purgeLibrary(cid);
+  await purgeTable(cid);
   const [members, invites] = await Promise.all([
     getDocs(membersCol(cid)),
     getDocs(collection(db, 'campaigns', cid, 'invites')),
@@ -216,8 +221,16 @@ export async function joinCampaign(
   await batch.commit();
 }
 
-/** Quitter (soi-meme) ou exclure (MJ) un membre. */
-export async function removeMember(cid: string, uid: string, role: Role): Promise<void> {
+/**
+ * Quitter (soi-meme) ou exclure (MJ) un membre.
+ * Si le proprietaire exclut quelqu'un, la cle temps reel est changee : l'exclu perd aussi l'acces live.
+ */
+export async function removeMember(
+  cid: string,
+  uid: string,
+  role: Role,
+  actor?: { uid: string; isOwner: boolean },
+): Promise<void> {
   const batch = writeBatch(db);
   batch.delete(memberRef(cid, uid));
   batch.update(campaignRef(cid), {
@@ -225,6 +238,11 @@ export async function removeMember(cid: string, uid: string, role: Role): Promis
     playerCount: increment(-playerDelta(role)),
   });
   await batch.commit();
+  if (actor?.isOwner && actor.uid !== uid) {
+    await writeRealtimeKey(cid, actor.uid, true).catch((e) =>
+      console.warn('[realtime] rotation impossible', e),
+    );
+  }
 }
 
 export async function changeMemberRole(cid: string, uid: string, from: Role, to: Role): Promise<void> {

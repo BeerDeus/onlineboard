@@ -244,6 +244,176 @@ service cloud.firestore {
         allow delete: if isGM(cid);
       }
 
+      // ---------- secrets/rtdb : cle d'acces aux canaux temps reel ----------
+      match /secrets/{secretId} {
+        allow read: if isMember(cid);
+        allow create, update: if isOwner(cid)
+          && secretId == 'rtdb'
+          && incoming().keys().hasOnly(['key'])
+          && isStr(incoming().key, 32, 128);
+        allow delete: if isOwner(cid);
+      }
+
+      // ---------- state/live : scene active, vue forcee ----------
+      match /state/{stateId} {
+        function validState(d) {
+          return stateId == 'live'
+            && d.keys().hasOnly(['activeSceneId', 'forcedView'])
+            && isStrOrNull(d.get('activeSceneId', null), 40)
+            && validView(d.get('forcedView', null));
+        }
+        function validView(v) {
+          return v == null || (v is map
+            && v.keys().hasOnly(['sceneId', 'x', 'y', 'scale', 'nonce'])
+            && v.x is number && v.y is number
+            && v.scale is number && v.nonce is number
+            && isStr(v.sceneId, 1, 40));
+        }
+        allow read: if isMember(cid);
+        allow create, update: if isGM(cid) && validState(incoming());
+        allow delete: if isGM(cid);
+      }
+
+      // ---------- scenes ----------
+      function statePath() { return /databases/$(database)/documents/campaigns/$(cid)/state/live; }
+      function isActiveScene(sid) {
+        return exists(statePath()) && get(statePath()).data.get('activeSceneId', null) == sid;
+      }
+      /** Le joueur voit une scene seulement quand le MJ la montre et que la partie est lancee. */
+      function canSeeScene(sid) {
+        return isGM(cid)
+          || (isMember(cid) && isActiveScene(sid) && get(campaignPath(cid)).data.status == 'live');
+      }
+
+      match /scenes/{sceneId} {
+        function validGrid(g) {
+          return g is map
+            && g.keys().hasOnly(['type', 'size', 'offsetX', 'offsetY', 'color', 'opacity', 'unit', 'unitPerCell'])
+            && g.type in ['square', 'hex-pointy', 'hex-flat', 'none']
+            && g.size is number && g.size >= 16 && g.size <= 400
+            && g.offsetX is number && g.offsetY is number
+            && isColor(g.color)
+            && g.opacity is number && g.opacity >= 0 && g.opacity <= 1
+            && g.unit in ['m', 'ft', 'case', 'km', 'mi']
+            && g.unitPerCell is number && g.unitPerCell > 0;
+        }
+        function validScene(d) {
+          return d.keys().hasOnly(['name', 'background', 'width', 'height', 'bgColor', 'grid', 'playersCanDraw',
+                                   'sortKey', 'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && (d.background == null || (d.background is map
+                && d.background.keys().hasOnly(['assetId', 'url', 'kind'])
+                && isStr(d.background.assetId, 1, 40)
+                && isStr(d.background.url, 1, 2048)
+                && d.background.kind in ['image', 'video']))
+            && d.width is number && d.width >= 200 && d.width <= 16384
+            && d.height is number && d.height >= 200 && d.height <= 16384
+            && isColor(d.bgColor)
+            && validGrid(d.grid)
+            && d.playersCanDraw is bool
+            && d.sortKey is number
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        allow get: if canSeeScene(sceneId);
+        allow list: if isGM(cid);
+        allow create: if isGM(cid) && validScene(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validScene(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isGM(cid);
+
+        // ---------- tokens ----------
+        match /tokens/{tokenId} {
+          function validBar(b) {
+            return b == null || (b is map
+              && b.keys().hasOnly(['value', 'max', 'public'])
+              && b.value is number && b.max is number && b.max >= 0
+              && b.public is bool);
+          }
+          function validToken(d) {
+            return d.keys().hasOnly(['name', 'imageUrl', 'assetId', 'x', 'y', 'size', 'rotation', 'layer', 'hidden',
+                                     'locked', 'ownerIds', 'color', 'showName', 'bar', 'conditions',
+                                     'createdAt', 'updatedAt'])
+              && isStr(d.name, 0, 80)
+              && isStrOrNull(d.imageUrl, 2048)
+              && isStrOrNull(d.assetId, 40)
+              && d.x is number && d.y is number
+              && d.size is number && d.size >= 0.25 && d.size <= 30
+              && d.rotation is number
+              && d.layer in ['token', 'object']
+              && d.hidden is bool
+              && d.locked is bool
+              && d.ownerIds is list && d.ownerIds.size() <= 60
+              && isColor(d.color)
+              && d.showName is bool
+              && validBar(d.bar)
+              && d.conditions is list && d.conditions.size() <= 20
+              && d.createdAt is timestamp
+              && isNowTs(d.updatedAt);
+          }
+          // Un proprietaire peut bouger / tourner son jeton et ajuster la valeur de sa jauge.
+          function ownerEdit() {
+            return isMember(cid)
+              && me() in existing().ownerIds
+              && existing().locked == false
+              && existing().hidden == false
+              && changedOnly(['x', 'y', 'rotation', 'bar', 'conditions', 'updatedAt'])
+              && (existing().bar == null
+                  ? incoming().bar == null
+                  : (incoming().bar != null
+                     && incoming().bar.max == existing().bar.max
+                     && incoming().bar.public == existing().bar.public));
+          }
+          allow get, list: if isGM(cid)
+            || (canSeeScene(sceneId) && resource.data.hidden == false);
+          allow create: if isGM(cid) && validToken(incoming()) && isNowTs(incoming().createdAt);
+          allow update: if validToken(incoming())
+            && incoming().createdAt == existing().createdAt
+            && (isGM(cid) || (canSeeScene(sceneId) && ownerEdit()));
+          allow delete: if isGM(cid);
+        }
+
+        // ---------- drawings ----------
+        match /drawings/{drawingId} {
+          function validDrawing(d) {
+            return d.keys().hasOnly(['kind', 'points', 'color', 'width', 'authorId', 'createdAt'])
+              && d.kind in ['free', 'line']
+              && d.points is list && d.points.size() >= 4 && d.points.size() <= 4000
+              && isColor(d.color)
+              && d.width is number && d.width > 0 && d.width <= 64
+              && d.authorId == me()
+              && isNowTs(d.createdAt);
+          }
+          allow get, list: if canSeeScene(sceneId);
+          allow create: if validDrawing(incoming())
+            && (isGM(cid) || (canSeeScene(sceneId) && get(/databases/$(database)/documents/campaigns/$(cid)/scenes/$(sceneId)).data.playersCanDraw == true));
+          allow delete: if isGM(cid) || (isMember(cid) && existing().authorId == me());
+        }
+      }
+
+      // ---------- chat ----------
+      match /chat/{messageId} {
+        function validMessage(d) {
+          return d.keys().hasOnly(['authorId', 'authorName', 'color', 'kind', 'text', 'roll', 'visibleTo',
+                                   'whisperNames', 'createdAt'])
+            && d.authorId == me()
+            && isStr(d.authorName, 1, 60)
+            && isColor(d.color)
+            && d.kind in ['text', 'roll', 'system']
+            && isStr(d.text, 0, 2000)
+            && (d.roll == null || (d.roll is map && d.roll.size() <= 5))
+            && d.visibleTo is list && d.visibleTo.size() >= 1 && d.visibleTo.size() <= 60
+            && (d.visibleTo == ['*'] || me() in d.visibleTo)
+            && d.whisperNames is list && d.whisperNames.size() <= 60
+            && isNowTs(d.createdAt);
+        }
+        allow get, list: if isGM(cid)
+          || (isMember(cid) && ('*' in resource.data.visibleTo || me() in resource.data.visibleTo));
+        allow create: if isMember(cid)
+          && validMessage(incoming())
+          && (incoming().kind != 'system' || isGM(cid));
+        allow delete: if isGM(cid) || (isMember(cid) && existing().authorId == me());
+      }
+
       // ---------- invites/{code} ----------
       match /invites/{code} {
         function validInvite(d) {

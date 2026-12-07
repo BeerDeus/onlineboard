@@ -10,7 +10,7 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r --filter !web test",
+    "test": "pnpm -r test",
     "test:rules": "firebase emulators:exec --only firestore,storage,database --project demo-onlineboard \"vitest run --root firebase/tests\"",
     "lint": "biome check .",
     "format": "biome check --write ."

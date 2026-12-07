@@ -1,0 +1,525 @@
+import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
+import {
+  ChevronLeft,
+  Eye,
+  Map as MapIcon,
+  MessageSquare,
+  PanelRightClose,
+  PanelRightOpen,
+  Play,
+  Shapes,
+  Square,
+  Users,
+} from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import type { BoardCallbacks, BoardEngine, RemoteCursor, Tool } from '@/board/BoardEngine';
+import { endSession, startSession } from '@/features/campaigns/api';
+import { useCampaignContext } from '@/features/campaigns/hooks';
+import { WaitingRoom } from '@/features/session/WaitingRoom';
+import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errors';
+import { useSubscription } from '@/lib/useSubscription';
+import { Avatar } from '@/ui/Avatar';
+import { Badge } from '@/ui/Badge';
+import { Button } from '@/ui/Button';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { LogoMark } from '@/ui/Logo';
+import {
+  addDrawing,
+  deleteToken,
+  setActiveScene,
+  subscribeDrawings,
+  subscribeScene,
+  subscribeScenes,
+  subscribeTableState,
+  subscribeTokens,
+  updateToken,
+} from './api';
+import { BoardCanvas } from './BoardCanvas';
+import { ChatPanel } from './ChatPanel';
+import { PlayersPanel } from './PlayersPanel';
+import {
+  announcePresence,
+  type CursorEntry,
+  cursorWriter,
+  dragWriter,
+  joinRealtime,
+  type PresenceEntry,
+  sendPing,
+  subscribeCursors,
+  subscribeDrags,
+  subscribePings,
+  subscribePresence,
+} from './realtime';
+import { ScenesPanel } from './ScenesPanel';
+import { type SidebarTab, TableContext, type TableContextValue } from './TableContext';
+import { TokenInspector } from './TokenInspector';
+import { placeAssetToken, type TokenPlacement, TokensPanel } from './TokensPanel';
+import { Toolbar } from './Toolbar';
+
+const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
+
+/** Point d'entree : salle d'attente pour les joueurs tant que la partie n'est pas lancee. */
+export function TablePage() {
+  const { campaign, isGM } = useCampaignContext();
+  if (!isGM && campaign.status !== 'live') {
+    return (
+      <div className="flex min-h-full flex-col">
+        <header className="flex h-14 items-center gap-3 px-4 sm:px-8">
+          <Link
+            to={`/app/c/${campaign.id}`}
+            className="label-mono flex items-center gap-1.5 hover:text-vellum-100"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Retour à la campagne
+          </Link>
+        </header>
+        <main className="flex-1 px-4">
+          <WaitingRoom />
+        </main>
+      </div>
+    );
+  }
+  return <TableRoom />;
+}
+
+function TableRoom() {
+  const { campaign, me, isGM, isOwner, members } = useCampaignContext();
+  const cid = campaign.id;
+  const uid = me.id;
+
+  // ---------- Etat partage ----------
+  const tableState = useSubscription<TableState>(`state:${cid}`, (ok, ko) =>
+    subscribeTableState(cid, ok, ko),
+  );
+  const state = tableState.data ?? EMPTY_STATE;
+  const gmScenes = useSubscription<WithId<Scene>[]>(isGM ? `scenes:${cid}` : null, (ok, ko) =>
+    subscribeScenes(cid, ok, ko),
+  );
+  const scenes = gmScenes.data ?? [];
+
+  const [gmSceneId, setGmSceneId] = useState<string | null>(null);
+  // Le MJ suit la scene active par defaut, puis choisit librement
+  useEffect(() => {
+    if (!isGM || gmSceneId) return;
+    const initial = state.activeSceneId ?? scenes[0]?.id ?? null;
+    if (initial) setGmSceneId(initial);
+  }, [isGM, gmSceneId, state.activeSceneId, scenes]);
+  const sceneId = isGM ? gmSceneId : state.activeSceneId;
+
+  const playerScene = useSubscription<WithId<Scene> | null>(
+    !isGM && sceneId ? `scene:${cid}:${sceneId}` : null,
+    (ok, ko) => subscribeScene(cid, sceneId!, ok, ko),
+  );
+  const [preview, setPreview] = useState<WithId<Scene> | null>(null);
+  const baseScene = isGM ? (scenes.find((s) => s.id === sceneId) ?? null) : (playerScene.data ?? null);
+  const scene = preview && preview.id === baseScene?.id ? preview : baseScene;
+
+  const tokenSub = useSubscription<WithId<Token>[]>(
+    sceneId ? `tokens:${cid}:${sceneId}:${isGM}` : null,
+    (ok, ko) => subscribeTokens(cid, sceneId!, isGM, ok, ko),
+  );
+  const tokens = tokenSub.data ?? [];
+  const drawingSub = useSubscription<WithId<Drawing>[]>(
+    sceneId ? `drawings:${cid}:${sceneId}` : null,
+    (ok, ko) => subscribeDrawings(cid, sceneId!, ok, ko),
+  );
+  const drawings = drawingSub.data ?? [];
+
+  // ---------- Etat local ----------
+  const [engine, setEngine] = useState<BoardEngine | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>('select');
+  const [drawColor, setDrawColor] = useState(me.color);
+  const [tab, setTab] = useState<SidebarTab>(isGM ? 'scenes' : 'chat');
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900);
+  const [placement, setPlacement] = useState<TokenPlacement>({ layer: 'token', hidden: false });
+  const [ending, setEnding] = useState(false);
+
+  // ---------- Temps reel ----------
+  const [realtimeReady, setRealtimeReady] = useState(false);
+  useEffect(() => joinRealtime(cid, uid, isOwner, setRealtimeReady), [cid, uid, isOwner]);
+
+  const [presence, setPresence] = useState<PresenceEntry[]>([]);
+  useEffect(() => {
+    if (!realtimeReady) return;
+    return subscribePresence(cid, setPresence);
+  }, [cid, realtimeReady]);
+  useEffect(() => {
+    if (!realtimeReady) return;
+    return announcePresence(cid, uid, { name: me.displayName, color: me.color, sceneId });
+  }, [cid, uid, me.displayName, me.color, sceneId, realtimeReady]);
+
+  const [cursors, setCursors] = useState<Record<string, CursorEntry>>({});
+  const [drags, setDrags] = useState<Record<string, { x: number; y: number; by: string }>>({});
+  const cursorRef = useRef<ReturnType<typeof cursorWriter> | null>(null);
+  const dragRef = useRef<ReturnType<typeof dragWriter> | null>(null);
+  useEffect(() => {
+    if (!realtimeReady || !sceneId) return;
+    cursorRef.current = cursorWriter(cid, sceneId, uid);
+    dragRef.current = dragWriter(cid, sceneId, uid);
+    const u1 = subscribeCursors(cid, sceneId, setCursors);
+    const u2 = subscribeDrags(cid, sceneId, setDrags);
+    const u3 = subscribePings(cid, sceneId, (p) => {
+      if (p.by !== uid) engine?.ping(p.x, p.y, p.color);
+    });
+    return () => {
+      u1();
+      u2();
+      u3();
+      cursorRef.current?.dispose();
+      cursorRef.current = null;
+      dragRef.current = null;
+      setCursors({});
+      setDrags({});
+    };
+  }, [cid, sceneId, uid, realtimeReady, engine]);
+
+  // ---------- Synchronisation du moteur ----------
+  useEffect(() => engine?.setViewer({ uid, isGM, color: me.color }), [engine, uid, isGM, me.color]);
+  useEffect(() => engine?.setScene(scene), [engine, scene]);
+  useEffect(() => engine?.setTokens(tokens), [engine, tokens]);
+  useEffect(() => engine?.setDrawings(drawings), [engine, drawings]);
+  useEffect(() => engine?.setRemoteDrags(drags), [engine, drags]);
+  useEffect(() => engine?.setTool(tool), [engine, tool]);
+  useEffect(() => engine?.setDrawColor(drawColor), [engine, drawColor]);
+  const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  useEffect(() => {
+    if (!engine) return;
+    const list: RemoteCursor[] = Object.entries(cursors)
+      .filter(([id]) => id !== uid)
+      .map(([id, c]) => ({
+        uid: id,
+        name: nameOf.get(id)?.displayName ?? '?',
+        color: nameOf.get(id)?.color ?? '#ebe2cd',
+        ...c,
+      }));
+    engine.setCursors(list);
+  }, [engine, cursors, uid, nameOf]);
+
+  // Selection : on oublie un jeton disparu
+  useEffect(() => {
+    if (selectedId && !tokens.some((t) => t.id === selectedId)) setSelectedId(null);
+  }, [tokens, selectedId]);
+  useEffect(() => setSelectedId(null), [sceneId]);
+
+  // Vue forcee par le MJ (joueurs) : on ignore une consigne ancienne a l'ouverture
+  const lastNonce = useRef<number | null>(null);
+  useEffect(() => {
+    const fv = state.forcedView;
+    if (!fv || isGM || !engine || fv.sceneId !== sceneId || fv.nonce === lastNonce.current) return;
+    const first = lastNonce.current === null;
+    lastNonce.current = fv.nonce;
+    if (first && Date.now() - fv.nonce > 15000) return;
+    engine.centerOn(fv.x, fv.y, fv.scale);
+    toast.message('Le MJ attire ton regard ici.');
+  }, [state.forcedView, engine, isGM, sceneId]);
+
+  // ---------- Callbacks du plateau ----------
+  const callbacks: BoardCallbacks = {
+    onSelect: setSelectedId,
+    onTokenDrag: (id, x, y) => dragRef.current?.move(id, x, y),
+    onTokenDrop: (id, x, y) => {
+      if (!sceneId) return;
+      updateToken(cid, sceneId, id, { x, y })
+        .catch((e) => toast.error(errorMessage(e)))
+        .finally(() => dragRef.current?.end(id));
+    },
+    onCursor: (p) => cursorRef.current?.update(p),
+    onPing: (x, y) => sceneId && sendPing(cid, sceneId, uid, x, y, me.color),
+    onDrawEnd: (points) => {
+      if (!sceneId || !scene) return;
+      addDrawing(cid, sceneId, uid, points, drawColor, Math.max(2, scene.grid.size * 0.05)).catch((e) =>
+        toast.error(errorMessage(e)),
+      );
+    },
+  };
+
+  const onDropAsset = useCallback(
+    (payload: Parameters<typeof placeAssetToken>[2], cx: number, cy: number) => {
+      if (!engine || !sceneId || !isGM) return;
+      const pos = engine.snap(engine.screenToWorld(cx, cy), 1);
+      placeAssetToken(cid, sceneId, payload, pos, placement)
+        .then((id) => setSelectedId(id))
+        .catch((e) => toast.error(errorMessage(e)));
+    },
+    [engine, sceneId, isGM, cid, placement],
+  );
+
+  // ---------- Raccourcis clavier ----------
+  const selected = tokens.find((t) => t.id === selectedId) ?? null;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const map: Record<string, Tool> = { v: 'select', m: 'measure', d: 'draw', p: 'ping' };
+      if (map[k] && scene) {
+        if (k === 'd' && !isGM && !scene.playersCanDraw) return;
+        setTool(map[k]);
+        return;
+      }
+      if (k === 'f') engine?.fitScene();
+      if (k === 'escape') {
+        engine?.select(null);
+        setTool('select');
+      }
+      if (!selected || !sceneId) return;
+      const canMove = isGM || (selected.ownerIds.includes(uid) && !selected.locked);
+      if (isGM && (k === 'delete' || k === 'backspace')) {
+        e.preventDefault();
+        deleteToken(cid, sceneId, selected.id).catch((err) => toast.error(errorMessage(err)));
+      }
+      if (isGM && k === 'h') updateToken(cid, sceneId, selected.id, { hidden: !selected.hidden });
+      const dirs: Record<string, [number, number]> = {
+        arrowup: [0, -1],
+        arrowdown: [0, 1],
+        arrowleft: [-1, 0],
+        arrowright: [1, 0],
+      };
+      const dir = dirs[k];
+      if (dir && canMove && scene && engine) {
+        e.preventDefault();
+        const step = scene.grid.size;
+        const p = engine.snap(
+          { x: selected.x + dir[0] * step, y: selected.y + dir[1] * step },
+          selected.size,
+        );
+        updateToken(cid, sceneId, selected.id, { x: p.x, y: p.y }).catch((err) =>
+          toast.error(errorMessage(err)),
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [engine, scene, sceneId, selected, isGM, uid, cid]);
+
+  const ctx: TableContextValue = {
+    cid,
+    uid,
+    isGM,
+    isOwner,
+    myName: me.displayName,
+    myColor: me.color,
+    engine,
+    state,
+    sceneId,
+    setSceneId: setGmSceneId,
+    scene,
+    scenes,
+    tokens,
+    drawings,
+    selectedId,
+    setSelectedId: (id) => {
+      setSelectedId(id);
+      engine?.select(id);
+    },
+    tool,
+    setTool,
+    drawColor,
+    setDrawColor,
+    presence,
+    realtimeReady,
+    tab,
+    setTab,
+    setPreview,
+  };
+
+  const online = presence.filter((p) => nameOf.has(p.uid));
+  const activeName = scenes.find((s) => s.id === state.activeSceneId)?.name;
+  const tabs: Array<[SidebarTab, string, ReactNode, boolean]> = [
+    ['chat', 'Chat & dés', <MessageSquare key="c" className="h-4 w-4" />, true],
+    ['scenes', 'Scènes', <MapIcon key="s" className="h-4 w-4" />, isGM],
+    ['tokens', 'Jetons', <Shapes key="t" className="h-4 w-4" />, isGM],
+    ['players', 'Joueurs', <Users key="p" className="h-4 w-4" />, true],
+  ];
+
+  return (
+    <TableContext.Provider value={ctx}>
+      <div className="fixed inset-0 flex flex-col bg-night-950">
+        {/* Barre superieure */}
+        <header className="relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-night-700 bg-night-900/95 px-3">
+          <Link
+            to={`/app/c/${cid}`}
+            className="flex items-center gap-2 text-vellum-300 hover:text-vellum-50"
+            title="Retour à la campagne"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <LogoMark className="h-6 w-6" />
+          </Link>
+          <div className="min-w-0">
+            <p className="truncate font-display text-[15px] leading-tight text-vellum-50">{campaign.name}</p>
+            <p className="truncate font-mono text-[10px] text-vellum-400">
+              {campaign.status === 'live'
+                ? campaign.session.title || 'Partie en cours'
+                : 'Préparation — invisible des joueurs'}
+            </p>
+          </div>
+          <div className="mx-auto hidden min-w-0 items-center gap-2 md:flex">
+            {scene && (
+              <span className="truncate font-display text-sm text-vellum-200 italic">{scene.name}</span>
+            )}
+            {isGM && scene && sceneId !== state.activeSceneId && (
+              <>
+                <Badge tone="lapis">Aperçu MJ{activeName ? ` · joueurs sur « ${activeName} »` : ''}</Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<Eye className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setActiveScene(cid, scene.id)
+                      .then(() => toast.success(`Les joueurs voient « ${scene.name} ».`))
+                      .catch((e) => toast.error(errorMessage(e)))
+                  }
+                >
+                  Montrer aux joueurs
+                </Button>
+              </>
+            )}
+          </div>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="hidden -space-x-1.5 sm:flex" title="Présents">
+              {online.map((p) => (
+                <Avatar
+                  key={p.uid}
+                  name={p.name}
+                  src={nameOf.get(p.uid)?.photoURL}
+                  color={p.color}
+                  size={26}
+                />
+              ))}
+            </div>
+            {isGM &&
+              (campaign.status === 'live' ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  icon={<Square className="h-3.5 w-3.5" />}
+                  onClick={() => setEnding(true)}
+                >
+                  Terminer
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={<Play className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    startSession(cid, campaign.session)
+                      .then(() => toast.success('La partie est lancée ! Les joueurs entrent à la table.'))
+                      .catch((e) => toast.error(errorMessage(e)))
+                  }
+                >
+                  Lancer la partie
+                </Button>
+              ))}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((o) => !o)}
+              className="p-1.5 text-vellum-300 hover:text-vellum-50"
+              aria-label={sidebarOpen ? 'Masquer le panneau' : 'Afficher le panneau'}
+            >
+              {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
+            </button>
+          </div>
+        </header>
+
+        <div className="relative flex min-h-0 flex-1">
+          <Toolbar />
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            <BoardCanvas
+              callbacks={callbacks}
+              onEngine={setEngine}
+              onDropAsset={isGM ? onDropAsset : undefined}
+            />
+
+            {!scene && engine && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                <div className="panel panel-ornate pointer-events-auto flex max-w-md flex-col items-center gap-3 p-8 text-center [--cut:22px]">
+                  <p className="label-mono text-wax-400">{isGM ? 'Aucune scène' : 'Patience…'}</p>
+                  <h2 className="text-3xl text-vellum-50">
+                    {isGM ? 'Déroule ta première carte' : 'Le MJ prépare la scène'}
+                  </h2>
+                  <p className="text-sm text-vellum-400">
+                    {isGM
+                      ? 'Crée une scène depuis une image de ta bibliothèque, puis ajuste la grille.'
+                      : 'La carte apparaîtra dès que le MJ la montrera.'}
+                  </p>
+                  {isGM && (
+                    <Button
+                      variant="primary"
+                      icon={<MapIcon className="h-4 w-4" />}
+                      onClick={() => {
+                        setTab('scenes');
+                        setSidebarOpen(true);
+                      }}
+                    >
+                      Créer une scène
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
+              <div className="absolute top-3 right-3 bottom-3 flex flex-col">
+                <TokenInspector token={selected} onClose={() => ctx.setSelectedId(null)} />
+              </div>
+            )}
+          </div>
+
+          {sidebarOpen && (
+            <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(22rem,100vw)] flex-col border-l border-night-700 bg-night-900 md:static md:z-auto">
+              <nav className="flex shrink-0 border-b border-night-700">
+                {tabs
+                  .filter(([, , , show]) => show)
+                  .map(([key, label, icon]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setTab(key)}
+                      className={cn(
+                        'flex flex-1 items-center justify-center gap-1.5 py-3 text-xs transition-colors',
+                        tab === key
+                          ? 'text-vellum-50 shadow-[inset_0_-2px_0_var(--color-wax-400)]'
+                          : 'text-vellum-400 hover:text-vellum-100',
+                      )}
+                    >
+                      {icon}
+                      <span className="hidden lg:inline">{label}</span>
+                    </button>
+                  ))}
+              </nav>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {tab === 'chat' && <ChatPanel />}
+                {tab === 'scenes' && isGM && <ScenesPanel />}
+                {tab === 'tokens' && isGM && (
+                  <TokensPanel placement={placement} setPlacement={setPlacement} />
+                )}
+                {tab === 'players' && <PlayersPanel />}
+              </div>
+            </aside>
+          )}
+        </div>
+      </div>
+      <ConfirmDialog
+        open={ending}
+        onOpenChange={setEnding}
+        title="Terminer la session ?"
+        description="Les joueurs retournent en salle d’attente jusqu’au prochain lancement."
+        confirmLabel="Terminer la session"
+        danger
+        onConfirm={async () => {
+          try {
+            await endSession(cid);
+            toast.success('Session terminée.');
+          } catch (e) {
+            toast.error(errorMessage(e));
+          }
+        }}
+      />
+    </TableContext.Provider>
+  );
+}

@@ -391,13 +391,17 @@ Chaque phase = livrable déployé en prod, utilisable.
 - [x] Moteur de dés v1 (`packages/engine`) testé — sera branché en phase 2/3
 - ✅ *Critère* : un MJ crée une campagne, upload des images, invite un joueur qui rejoint
 
-### Phase 2 — Table 2D temps réel
-- [ ] Moteur PixiJS : pan/zoom, grille carré/hex, calques
-- [ ] Scènes : fond image/vidéo, navigation, mode prépa/live
-- [ ] Tokens : drag synchro (RTDB → Firestore), taille, rotation, barres, états, visibilité
-- [ ] Présence, curseurs, pings, mesure, dessin, forcer la vue
-- [ ] Chat + jets de dés (moteur v1) + whispers + dés 3D
-- ✅ *Critère* : partie jouable « théâtre de l'esprit + carte » à 5 joueurs sans latence perceptible
+### Phase 2 — Table 2D temps réel ✅
+- [x] Table plein écran `/play/:cid` : barre de session, outils, plateau, panneau (chat & dés, scènes, jetons, joueurs)
+- [x] Moteur PixiJS (WebGL) : déplacement, zoom molette / pincement, grille **carrée ou hexagonale** (pointe / plat), alignement, cadre de scène
+- [x] Scènes : création depuis une carte de la bibliothèque (image ou vidéo), réglages en direct (taille de case, décalage, opacité, couleur, unité), duplication, suppression ; **aperçu MJ** d'une scène pendant que les joueurs en voient une autre ; « Montrer aux joueurs »
+- [x] Jetons : glisser une image de la bibliothèque sur la carte, jeton ou objet de décor, **masqué** (invisible côté joueurs, filtré par les règles), verrouillé, propriétaires, taille, rotation, liseré, jauge de PV (publique ou non), états
+- [x] Déplacement temps réel : prévisualisation via Realtime DB pendant le glisser, validation Firestore au dépôt, alignement sur la grille, flèches du clavier
+- [x] Mesure (cases + unités, visible des autres), dessin à main levée (autorisable par scène), pings (Alt+clic), curseurs des participants, « recentrer les joueurs sur ma vue »
+- [x] Chat & dés : jets publics / secrets (`/gr`, Maj+clic), chuchotements (`/w`), cartes de jet détaillées (dés gardés/écartés, explosions, critiques), barre de dés + avantage/désavantage
+- [x] Présence en ligne ; fin de session → joueurs renvoyés en salle d'attente
+- [x] **Sécurité temps réel sans Cloud Functions** : clé d'accès par campagne (lisible par les membres seulement), changée quand le propriétaire exclut quelqu'un ; règles RTDB testées
+- ✅ *Vérifié* : scénario MJ + joueur sur deux navigateurs (émulateurs), sans erreur console
 
 ### Phase 3 — Moteur de règles & fiches
 - [ ] `packages/engine` : parser de dés complet, formules, effets, validation
@@ -437,4 +441,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-**Phase 2 — Table 2D temps réel** : moteur PixiJS (pan/zoom, grille, calques), scènes depuis la bibliothèque, tokens synchronisés (RTDB pendant le drag → Firestore au dépôt), présence/curseurs/pings, chat + jets de dés branchés sur le moteur. Prérequis : une Cloud Function qui recopie l'appartenance aux campagnes dans la Realtime DB (ses règles ne peuvent pas lire Firestore).
+**Phase 3 — Moteur de règles & fiches** : éditeur de système (attributs, formules, ressources, états), builder de fiches glisser-déposer, assistant de création de personnage, jets depuis la fiche (`@for.mod`), jetons liés aux fiches.

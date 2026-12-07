@@ -52,7 +52,7 @@ function useCommands(): Command[] {
         group: c.name,
         label: `${c.name} — Table`,
         hint: 'Table',
-        run: () => navigate(`${base}/table`),
+        run: () => navigate(`/play/${c.id}`),
       });
       cmds.push({
         id: `${c.id}:members`,

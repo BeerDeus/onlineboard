@@ -1,0 +1,374 @@
+import { TOKEN_CONDITIONS, type Token, type TokenBar, type WithId } from '@onlineboard/shared';
+import { Eye, EyeOff, Lock, LockOpen, Minus, Plus, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { MEMBER_COLORS } from '@/features/campaigns/api';
+import { useCampaignContext } from '@/features/campaigns/hooks';
+import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errors';
+import { Avatar } from '@/ui/Avatar';
+import { Button } from '@/ui/Button';
+import { Input } from '@/ui/Field';
+import { deleteToken, type TokenPatch, updateToken } from './api';
+import { useTable } from './TableContext';
+
+const SIZES = [0.5, 1, 2, 3, 4, 6];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="label-mono text-[10px]">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({
+  on,
+  onClick,
+  children,
+  title,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-pressed={on}
+      className={cn(
+        'cut-sm flex h-8 items-center gap-1.5 px-2.5 text-xs transition-colors',
+        on
+          ? 'bg-wax-500/20 text-wax-300 shadow-[inset_0_0_0_1px_var(--color-wax-500)]'
+          : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BarEditor({
+  bar,
+  canEditMax,
+  onChange,
+}: {
+  bar: TokenBar;
+  canEditMax: boolean;
+  onChange: (b: TokenBar) => void;
+}) {
+  const ratio = bar.max > 0 ? Math.max(0, Math.min(1, bar.value / bar.max)) : 0;
+  const color = ratio > 0.5 ? 'bg-verdigris-400' : ratio > 0.25 ? 'bg-ochre-400' : 'bg-crimson-500';
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="h-2 bg-night-950">
+        <div className={cn('h-full transition-[width]', color)} style={{ width: `${ratio * 100}%` }} />
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Button
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => onChange({ ...bar, value: bar.value - 1 })}
+          aria-label="Retirer 1"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </Button>
+        <Input
+          type="number"
+          className="h-8 w-16 text-center text-sm"
+          value={bar.value}
+          onChange={(e) => onChange({ ...bar, value: Number(e.target.value) || 0 })}
+          aria-label="Valeur"
+        />
+        <span className="font-mono text-xs text-vellum-400">/</span>
+        <Input
+          type="number"
+          className="h-8 w-16 text-center text-sm"
+          value={bar.max}
+          disabled={!canEditMax}
+          onChange={(e) => onChange({ ...bar, max: Math.max(0, Number(e.target.value) || 0) })}
+          aria-label="Maximum"
+        />
+        <Button
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => onChange({ ...bar, value: bar.value + 1 })}
+          aria-label="Ajouter 1"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Panneau flottant d'edition du jeton selectionne. */
+export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClose: () => void }) {
+  const { cid, sceneId, uid, isGM, setSelectedId } = useTable();
+  const { members } = useCampaignContext();
+  const isOwner = token.ownerIds.includes(uid);
+  const canEdit = isGM || isOwner;
+  const [name, setName] = useState(token.name);
+  const nameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => setName(token.name), [token.name]);
+
+  const save = (patch: TokenPatch) => {
+    if (!sceneId) return;
+    updateToken(cid, sceneId, token.id, patch).catch((e) => toast.error(errorMessage(e)));
+  };
+  const players = members.filter((m) => m.role === 'player' || m.role === 'cogm');
+
+  return (
+    <div className="panel panel-ornate animate-rise flex max-h-full w-80 flex-col [--cut:16px] [--fill:rgb(15_22_20/0.96)]">
+      <div className="flex items-center gap-2 px-4 pt-3 pb-2">
+        <span className="hex h-8 w-8 shrink-0 overflow-hidden" style={{ background: token.color }}>
+          {token.imageUrl && (
+            <img src={token.imageUrl} alt="" className="hex h-full w-full scale-90 object-cover" />
+          )}
+        </span>
+        {isGM ? (
+          <input
+            value={name}
+            maxLength={80}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameTimer.current) clearTimeout(nameTimer.current);
+              const v = e.target.value;
+              nameTimer.current = setTimeout(() => save({ name: v }), 400);
+            }}
+            className="min-w-0 flex-1 bg-transparent font-display text-lg text-vellum-50 outline-none focus:shadow-[inset_0_-1px_0_var(--color-wax-400)]"
+            aria-label="Nom du jeton"
+          />
+        ) : (
+          <p className="min-w-0 flex-1 truncate font-display text-lg text-vellum-50">
+            {token.name || 'Sans nom'}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1 text-vellum-400 hover:text-wax-400"
+          aria-label="Fermer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="rule-double mx-4" />
+
+      <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">
+        {(token.bar && (canEdit || token.bar.public)) || isGM ? (
+          <Section title="Points de vie">
+            {token.bar ? (
+              canEdit ? (
+                <BarEditor bar={token.bar} canEditMax={isGM} onChange={(bar) => save({ bar })} />
+              ) : (
+                <p className="font-mono text-sm text-vellum-100">
+                  {token.bar.value} / {token.bar.max}
+                </p>
+              )
+            ) : (
+              <Button size="sm" onClick={() => save({ bar: { value: 10, max: 10, public: false } })}>
+                Ajouter une jauge
+              </Button>
+            )}
+            {isGM && token.bar && (
+              <div className="flex gap-2">
+                <Toggle
+                  on={token.bar.public}
+                  onClick={() => token.bar && save({ bar: { ...token.bar, public: !token.bar.public } })}
+                  title="Les autres joueurs voient la jauge"
+                >
+                  Jauge visible de tous
+                </Toggle>
+                <Toggle on={false} onClick={() => save({ bar: null })} title="Retirer la jauge">
+                  Retirer
+                </Toggle>
+              </div>
+            )}
+          </Section>
+        ) : null}
+
+        {canEdit && (
+          <Section title="États">
+            <div className="flex flex-wrap gap-1">
+              {TOKEN_CONDITIONS.map((c) => {
+                const on = token.conditions.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() =>
+                      save({
+                        conditions: on ? token.conditions.filter((x) => x !== c) : [...token.conditions, c],
+                      })
+                    }
+                    className={cn(
+                      'px-1.5 py-1 font-mono text-[10px] uppercase transition-colors',
+                      on
+                        ? 'bg-ochre-400 text-night-950'
+                        : 'bg-night-800 text-vellum-400 hover:text-vellum-100',
+                    )}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </Section>
+        )}
+
+        {canEdit && (
+          <Section title="Orientation">
+            <div className="flex items-center gap-2">
+              <Button
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => save({ rotation: (token.rotation - 45 + 360) % 360 })}
+                aria-label="Pivoter à gauche"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+              <span className="w-12 text-center font-mono text-xs text-vellum-300">
+                {Math.round(token.rotation)}°
+              </span>
+              <Button
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => save({ rotation: (token.rotation + 45) % 360 })}
+                aria-label="Pivoter à droite"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </Section>
+        )}
+
+        {isGM && (
+          <>
+            <Section title="Taille (cases)">
+              <div className="flex flex-wrap gap-1">
+                {SIZES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => save({ size: s })}
+                    className={cn(
+                      'h-8 min-w-9 px-2 font-mono text-xs',
+                      token.size === s
+                        ? 'bg-wax-500 text-vellum-50'
+                        : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
+                    )}
+                  >
+                    {String(s).replace('.', ',')}
+                  </button>
+                ))}
+              </div>
+            </Section>
+            <Section title="Liseré">
+              <div className="flex flex-wrap gap-1.5">
+                {MEMBER_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => save({ color: c })}
+                    aria-label={`Couleur ${c}`}
+                    className="hex flex h-7 w-7 items-center justify-center"
+                    style={{ background: c }}
+                  >
+                    {token.color === c && (
+                      <span className="h-2.5 w-2.5 bg-night-950 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </Section>
+            <Section title="Visibilité & contrôle">
+              <div className="flex flex-wrap gap-1.5">
+                <Toggle
+                  on={token.hidden}
+                  onClick={() => save({ hidden: !token.hidden })}
+                  title="Masquer aux joueurs (touche H)"
+                >
+                  {token.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {token.hidden ? 'Masqué' : 'Visible'}
+                </Toggle>
+                <Toggle
+                  on={token.locked}
+                  onClick={() => save({ locked: !token.locked })}
+                  title="Empêcher les joueurs de le déplacer"
+                >
+                  {token.locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+                  {token.locked ? 'Verrouillé' : 'Libre'}
+                </Toggle>
+                <Toggle
+                  on={token.showName}
+                  onClick={() => save({ showName: !token.showName })}
+                  title="Afficher le nom à tous"
+                >
+                  Nom public
+                </Toggle>
+                <Toggle
+                  on={token.layer === 'object'}
+                  onClick={() => save({ layer: token.layer === 'object' ? 'token' : 'object' })}
+                  title="Objet de décor (sous les jetons, sans liseré)"
+                >
+                  Objet
+                </Toggle>
+              </div>
+            </Section>
+            <Section title="Contrôlé par">
+              {players.length === 0 ? (
+                <p className="text-xs text-vellum-400">Aucun joueur dans la campagne.</p>
+              ) : (
+                <div className="flex flex-col">
+                  {players.map((m) => {
+                    const on = token.ownerIds.includes(m.id);
+                    return (
+                      <label
+                        key={m.id}
+                        className="flex cursor-pointer items-center gap-2 py-1 text-sm text-vellum-200"
+                      >
+                        <input
+                          type="checkbox"
+                          className="accent-wax-500"
+                          checked={on}
+                          onChange={() =>
+                            save({
+                              ownerIds: on
+                                ? token.ownerIds.filter((x) => x !== m.id)
+                                : [...token.ownerIds, m.id],
+                            })
+                          }
+                        />
+                        <Avatar name={m.displayName} src={m.photoURL} color={m.color} size={22} />
+                        {m.displayName}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </Section>
+            <Button
+              variant="danger"
+              size="sm"
+              icon={<Trash2 className="h-3.5 w-3.5" />}
+              onClick={() => {
+                if (!sceneId) return;
+                deleteToken(cid, sceneId, token.id)
+                  .then(() => setSelectedId(null))
+                  .catch((e) => toast.error(errorMessage(e)));
+              }}
+            >
+              Supprimer le jeton
+            </Button>
+          </>
+        )}
+        {!canEdit && <p className="text-xs text-vellum-400">Ce jeton ne t’appartient pas.</p>}
+      </div>
+    </div>
+  );
+}
