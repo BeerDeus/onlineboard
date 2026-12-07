@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
+const SIZES = { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl', full: 'max-w-6xl' } as const;
+
 export function Dialog({
   open,
   onOpenChange,
@@ -11,6 +13,7 @@ export function Dialog({
   children,
   footer,
   className,
+  size = 'md',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -19,6 +22,7 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  size?: keyof typeof SIZES;
 }) {
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
@@ -26,7 +30,8 @@ export function Dialog({
         <RD.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" />
         <RD.Content
           className={cn(
-            'surface fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col shadow-2xl shadow-black/60',
+            SIZES[size],
+            'surface fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col shadow-2xl shadow-black/60',
             className,
           )}
         >

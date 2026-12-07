@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { CampaignHub, CampaignLayout } from '@/pages/campaign/CampaignLayout';
 import { Invites } from '@/pages/campaign/Invites';
+import { Library } from '@/pages/campaign/Library';
 import { Members } from '@/pages/campaign/Members';
 import { Overview } from '@/pages/campaign/Overview';
 import { Settings } from '@/pages/campaign/Settings';
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <Overview /> },
               { path: 'members', element: <Members /> },
+              { path: 'library', element: <Library /> },
               { path: 'invites', element: <Invites /> },
               { path: 'settings', element: <Settings /> },
             ],

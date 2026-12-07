@@ -157,7 +157,9 @@ describe('campaigns', () => {
     await assertSucceeds(
       updateDoc(doc(as('gm'), 'campaigns', CID), { name: 'Nouveau', updatedAt: serverTimestamp() }),
     );
-    await assertFails(updateDoc(doc(as('p1'), 'campaigns', CID), { name: 'Hack', updatedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(doc(as('p1'), 'campaigns', CID), { name: 'Hack', updatedAt: serverTimestamp() }),
+    );
   });
 
   it('le MJ ne peut pas baisser maxPlayers sous le nombre de joueurs', async () => {
@@ -291,7 +293,10 @@ describe('membres', () => {
   function remove(db: Firestore, uid: string, wasPlayer = true) {
     const b = writeBatch(db);
     b.delete(doc(db, 'campaigns', CID, 'members', uid));
-    b.update(doc(db, 'campaigns', CID), { memberIds: arrayRemove(uid), playerCount: increment(wasPlayer ? -1 : 0) });
+    b.update(doc(db, 'campaigns', CID), {
+      memberIds: arrayRemove(uid),
+      playerCount: increment(wasPlayer ? -1 : 0),
+    });
     return b.commit();
   }
 
@@ -331,8 +336,82 @@ describe('membres', () => {
     await setup();
     await assertSucceeds(join(as('p1'), 'p1'));
     await assertSucceeds(
-      updateDoc(doc(as('p1'), 'campaigns', CID, 'members', 'p1'), { displayName: 'Aragorn', color: '#7cc08a' }),
+      updateDoc(doc(as('p1'), 'campaigns', CID, 'members', 'p1'), {
+        displayName: 'Aragorn',
+        color: '#7cc08a',
+      }),
     );
     await assertFails(updateDoc(doc(as('p1'), 'campaigns', CID, 'members', 'gm'), { displayName: 'Hack' }));
+  });
+});
+
+describe('bibliotheque (assets & dossiers)', () => {
+  const asset = (uid: string, id = 'a1', extra: Record<string, unknown> = {}) => ({
+    name: 'carte.webp',
+    kind: 'image',
+    mime: 'image/webp',
+    size: 1234,
+    storagePath: `campaigns/${CID}/assets/${id}/carte.webp`,
+    url: 'https://example.test/carte.webp',
+    thumbPath: null,
+    thumbUrl: null,
+    width: 100,
+    height: 80,
+    duration: null,
+    folderId: null,
+    tags: [],
+    uploadedBy: uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...extra,
+  });
+
+  it('le MJ ajoute, renomme, supprime ; les joueurs ne voient pas la bibliotheque', async () => {
+    await setup();
+    await assertSucceeds(join(as('p1'), 'p1'));
+    await assertSucceeds(setDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), asset('gm')));
+    await assertFails(setDoc(doc(as('p1'), 'campaigns', CID, 'assets', 'a2'), asset('p1', 'a2')));
+    await assertFails(getDoc(doc(as('p1'), 'campaigns', CID, 'assets', 'a1')));
+    await assertSucceeds(
+      updateDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), {
+        name: 'Carte du monde',
+        tags: ['monde'],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), { size: 1, updatedAt: serverTimestamp() }),
+    );
+    await assertSucceeds(deleteDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1')));
+  });
+
+  it('refuse un chemin Storage hors de la campagne / de l’asset', async () => {
+    await setup();
+    await assertFails(
+      setDoc(
+        doc(as('gm'), 'campaigns', CID, 'assets', 'a1'),
+        asset('gm', 'a1', { storagePath: 'campaigns/autre/assets/a1/x.webp' }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('gm'), 'campaigns', CID, 'assets', 'a1'),
+        asset('gm', 'a1', { storagePath: `campaigns/${CID}/assets/a2/x.webp` }),
+      ),
+    );
+  });
+
+  it('dossiers : MJ uniquement', async () => {
+    await setup();
+    await assertSucceeds(join(as('p1'), 'p1'));
+    const folder = { name: 'Cartes', parentId: null, createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(as('gm'), 'campaigns', CID, 'assetFolders', 'f1'), folder));
+    await assertFails(setDoc(doc(as('p1'), 'campaigns', CID, 'assetFolders', 'f2'), folder));
+    await assertFails(
+      setDoc(doc(as('gm'), 'campaigns', CID, 'assetFolders', 'f3'), { ...folder, parentId: 'f3' }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('gm'), 'campaigns', CID, 'assetFolders', 'f1'), { name: 'Cartes du monde' }),
+    );
   });
 });

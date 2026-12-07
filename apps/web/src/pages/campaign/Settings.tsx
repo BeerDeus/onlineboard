@@ -1,9 +1,11 @@
 import { CAMPAIGN_STATUS_LABELS, LIMITS, type SystemTemplate } from '@onlineboard/shared';
-import { Archive, ArchiveRestore, Save, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ImagePlus, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { AssetPickerDialog } from '@/features/assets/AssetPickerDialog';
 import { deleteCampaign, updateCampaign } from '@/features/campaigns/api';
+import { CampaignCover } from '@/features/campaigns/CampaignCard';
 import { PlayerCountInput, TemplatePicker } from '@/features/campaigns/CreateCampaignDialog';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { errorMessage } from '@/lib/errors';
@@ -21,6 +23,7 @@ export function Settings() {
   const [template, setTemplate] = useState<SystemTemplate>(campaign.system.template);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -69,15 +72,24 @@ export function Settings() {
             />
           )}
         </Field>
-        <Field label="Image de couverture (URL)" hint="L’upload direct arrive avec la bibliothèque d’assets.">
-          {(id) => (
-            <Input
-              id={id}
-              type="url"
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="https://…"
-            />
+        <Field label="Image de couverture">
+          {() => (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <CampaignCover
+                campaign={{ name: name || campaign.name, coverUrl: coverUrl || null }}
+                className="h-24 w-full rounded-lg sm:w-44"
+              />
+              <div className="flex gap-2">
+                <Button icon={<ImagePlus className="h-4 w-4" />} onClick={() => setPicking(true)}>
+                  Choisir dans la bibliothèque
+                </Button>
+                {coverUrl && (
+                  <Button variant="ghost" onClick={() => setCoverUrl('')}>
+                    Retirer
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
         </Field>
         <Field
@@ -134,6 +146,14 @@ export function Settings() {
         )}
       </aside>
 
+      <AssetPickerDialog
+        cid={campaign.id}
+        open={picking}
+        onOpenChange={setPicking}
+        kinds={['image']}
+        title="Image de couverture"
+        onPick={(a) => setCoverUrl(a.url)}
+      />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

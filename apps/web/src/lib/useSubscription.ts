@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface SubState<T> {
   data: T | undefined;
@@ -17,14 +17,17 @@ export function useSubscription<T>(
 ): SubState<T> {
   const [state, setState] = useState<SubState<T>>({ data: undefined, loading: key !== null, error: null });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: la cle resume les dependances de subscribe
+  // La cle resume les dependances : on garde toujours la derniere fonction sans se reabonner.
+  const subscribeRef = useRef(subscribe);
+  subscribeRef.current = subscribe;
+
   useEffect(() => {
     if (key === null) {
       setState({ data: undefined, loading: false, error: null });
       return;
     }
     setState((s) => ({ ...s, loading: true, error: null }));
-    return subscribe(
+    return subscribeRef.current(
       (data) => setState({ data, loading: false, error: null }),
       (error) => setState({ data: undefined, loading: false, error }),
     );

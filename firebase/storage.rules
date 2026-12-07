@@ -35,8 +35,8 @@ service firebase.storage {
         && (request.resource == null || (isImage() && request.resource.size < mb(5)));
     }
 
-    // Assets de campagne : lecture membres, ecriture MJ
-    match /campaigns/{cid}/{file=**} {
+    // Assets de campagne : lecture membres (affichage en jeu), ecriture MJ
+    match /campaigns/{cid}/assets/{assetId}/{file} {
       allow read: if isMember(cid);
       allow create, update: if isGM(cid) && allowedAsset();
       allow delete: if isGM(cid);

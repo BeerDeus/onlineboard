@@ -124,7 +124,7 @@ export function CreateCampaignDialog({
       onOpenChange={onOpenChange}
       title="Nouvelle campagne"
       description="Tu en seras le Maître du jeu. Tout reste modifiable ensuite."
-      className="max-w-2xl"
+      size="lg"
     >
       <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Nom">

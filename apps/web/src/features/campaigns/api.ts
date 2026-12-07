@@ -22,6 +22,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { purgeLibrary } from '@/features/assets/api';
 import type { SessionUser } from '@/features/auth/store';
 import { db } from '@/lib/firebase';
 
@@ -167,8 +168,10 @@ export async function endSession(cid: string): Promise<void> {
   await updateCampaign(cid, { status: 'prep', session: { title: '', scheduledAt: null, startedAt: null } });
 }
 
-/** Supprime la campagne et ses sous-collections connues (membres, invitations). */
+/** Supprime la campagne, ses fichiers et ses sous-collections connues. */
 export async function deleteCampaign(cid: string): Promise<void> {
+  // La bibliotheque d'abord : il faut encore etre MJ (membre) pour la purger.
+  await purgeLibrary(cid);
   const [members, invites] = await Promise.all([
     getDocs(membersCol(cid)),
     getDocs(collection(db, 'campaigns', cid, 'invites')),

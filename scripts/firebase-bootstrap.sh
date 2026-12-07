@@ -27,17 +27,19 @@ echo "::group::Firestore (${FIRESTORE_LOCATION})"
 if gcloud firestore databases describe --database='(default)' --project "$P" >/dev/null 2>&1; then
   echo "Firestore (default) existe deja."
 else
-  gcloud firestore databases create --database='(default)' --location="$FIRESTORE_LOCATION" --type=firestore-native --project "$P" \
+  gcloud firestore databases create --quiet --database='(default)' --location="$FIRESTORE_LOCATION" --type=firestore-native --project "$P" \
     || echo "::error::Creation Firestore impossible"
 fi
 echo "::endgroup::"
 
 echo "::group::Realtime Database (${RTDB_LOCATION})"
-if pnpm exec firebase database:instances:list --project "$P" 2>/dev/null | grep -q "$RTDB_INSTANCE"; then
-  echo "Instance RTDB existe deja."
+RTDB_URL="https://firebasedatabase.googleapis.com/v1beta/projects/${P}/locations/${RTDB_LOCATION}/instances"
+if api "${RTDB_URL}/${RTDB_INSTANCE}" | grep -q '"state": "ACTIVE"'; then
+  echo "Instance RTDB ${RTDB_INSTANCE} existe deja."
 else
-  pnpm exec firebase database:instances:create "$RTDB_INSTANCE" --location "$RTDB_LOCATION" --project "$P" --non-interactive \
+  api -X POST "${RTDB_URL}?databaseId=${RTDB_INSTANCE}" -d '{"type":"DEFAULT_DATABASE"}' \
     || echo "::error::Creation RTDB impossible"
+  echo
 fi
 echo "::endgroup::"
 

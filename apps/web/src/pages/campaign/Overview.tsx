@@ -1,6 +1,7 @@
 import { SYSTEM_TEMPLATES } from '@onlineboard/shared';
 import { BookOpen, Box, Dices, Map as MapIcon, Music, ScrollText, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { SessionPanel } from '@/features/session/SessionPanel';
 import { formatDate } from '@/lib/format';
@@ -11,26 +12,39 @@ function Workshop({
   title,
   text,
   phase,
+  to,
 }: {
   icon: ReactNode;
   title: string;
   text: string;
-  phase: string;
+  phase?: string;
+  to?: string;
 }) {
-  return (
-    <div className="surface flex gap-3 p-4 opacity-80">
+  const body = (
+    <>
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink-800 text-gold-400">
         {icon}
       </div>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <h3 className="font-sans text-sm font-semibold text-ink-100">{title}</h3>
-          <Badge>{phase}</Badge>
+          {phase ? <Badge>{phase}</Badge> : <Badge tone="moss">Disponible</Badge>}
         </div>
         <p className="mt-0.5 text-xs text-ink-400">{text}</p>
       </div>
-    </div>
+    </>
   );
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="surface flex gap-3 p-4 transition-all hover:border-gold-500/40 hover:shadow-[var(--shadow-glow)]"
+      >
+        {body}
+      </Link>
+    );
+  }
+  return <div className="surface flex gap-3 p-4 opacity-70">{body}</div>;
 }
 
 export function Overview() {
@@ -65,7 +79,7 @@ export function Overview() {
                 icon={<Box className="h-5 w-5" />}
                 title="Bibliothèque"
                 text="Images, modèles 3D, sons, documents."
-                phase="Phase 1"
+                to="library"
               />
               <Workshop
                 icon={<Dices className="h-5 w-5" />}

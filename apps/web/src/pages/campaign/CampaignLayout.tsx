@@ -117,6 +117,7 @@ export function CampaignHub() {
       <TabLinks
         tabs={[
           { to: base, label: 'Aperçu', end: true },
+          { to: `${base}/library`, label: 'Bibliothèque', hidden: !isGM },
           { to: `${base}/members`, label: `Membres (${ctx.members.length})` },
           { to: `${base}/invites`, label: 'Invitations', hidden: !isGM },
           { to: `${base}/settings`, label: 'Paramètres', hidden: !isGM },

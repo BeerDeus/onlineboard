@@ -193,6 +193,57 @@ service cloud.firestore {
           || isOwner(cid);
       }
 
+      // ---------- assets/{assetId} : bibliotheque du MJ ----------
+      // Les joueurs ne voient pas la bibliotheque (pas de spoilers) ; ils chargent
+      // les fichiers via Storage quand le MJ les utilise dans une scene / un document.
+      match /assets/{assetId} {
+        function validAsset(d) {
+          return d.keys().hasOnly(['name', 'kind', 'mime', 'size', 'storagePath', 'url', 'thumbPath', 'thumbUrl',
+                                   'width', 'height', 'duration', 'folderId', 'tags', 'uploadedBy',
+                                   'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 200)
+            && d.kind in ['image', 'video', 'audio', 'model', 'document']
+            && isStr(d.mime, 1, 100)
+            && d.size is int && d.size >= 0 && d.size <= 262144000
+            && isStr(d.storagePath, 1, 500)
+            && d.storagePath.matches('campaigns/' + cid + '/assets/' + assetId + '/.+')
+            && isStr(d.url, 1, 2048)
+            && isStrOrNull(d.thumbPath, 500)
+            && isStrOrNull(d.thumbUrl, 2048)
+            && (d.width == null || d.width is int)
+            && (d.height == null || d.height is int)
+            && (d.duration == null || d.duration is number)
+            && isStrOrNull(d.folderId, 40)
+            && d.tags is list && d.tags.size() <= 20
+            && d.uploadedBy is string;
+        }
+        allow read: if isGM(cid);
+        allow create: if isGM(cid)
+          && validAsset(incoming())
+          && incoming().uploadedBy == me()
+          && isNowTs(incoming().createdAt)
+          && isNowTs(incoming().updatedAt);
+        allow update: if isGM(cid)
+          && validAsset(incoming())
+          && changedOnly(['name', 'folderId', 'tags', 'updatedAt'])
+          && isNowTs(incoming().updatedAt);
+        allow delete: if isGM(cid);
+      }
+
+      match /assetFolders/{folderId} {
+        function validFolder(d) {
+          return d.keys().hasOnly(['name', 'parentId', 'createdAt'])
+            && isStr(d.name, 1, 80)
+            && isStrOrNull(d.parentId, 40)
+            && d.parentId != folderId
+            && d.createdAt is timestamp;
+        }
+        allow read: if isGM(cid);
+        allow create: if isGM(cid) && validFolder(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validFolder(incoming()) && changedOnly(['name', 'parentId']);
+        allow delete: if isGM(cid);
+      }
+
       // ---------- invites/{code} ----------
       match /invites/{code} {
         function validInvite(d) {

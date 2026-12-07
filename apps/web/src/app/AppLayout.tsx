@@ -1,5 +1,6 @@
 import { LogOut, Swords } from 'lucide-react';
 import { Link, Outlet } from 'react-router';
+import { UploadPanel } from '@/features/assets/UploadPanel';
 import { logout, useAuth } from '@/features/auth/store';
 import { Avatar } from '@/ui/Avatar';
 import { Logo } from '@/ui/Logo';
@@ -47,6 +48,7 @@ export function AppLayout() {
       <footer className="border-t border-ink-800 py-4 text-center text-xs text-ink-400/70">
         OnlineBoard · build {import.meta.env.VITE_BUILD_SHA?.slice(0, 7) ?? 'dev'}
       </footer>
+      <UploadPanel />
     </div>
   );
 }

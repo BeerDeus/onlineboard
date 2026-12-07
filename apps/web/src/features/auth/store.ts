@@ -1,5 +1,12 @@
 import { LIMITS } from '@onlineboard/shared';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { create } from 'zustand';
 import { auth, db, googleProvider } from '@/lib/firebase';
@@ -71,4 +78,13 @@ export function useCurrentUser(): SessionUser {
   const user = useAuth((s) => s.user);
   if (!user) throw new Error('useCurrentUser appele hors session');
   return user;
+}
+
+// Connexion de test, uniquement avec les emulateurs (supprime du build de production).
+if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+  (window as unknown as Record<string, unknown>).__signInAs = (name: string, email: string) =>
+    signInWithCredential(
+      auth,
+      GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true, name })),
+    );
 }

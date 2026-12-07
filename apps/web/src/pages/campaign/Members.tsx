@@ -1,20 +1,83 @@
 import { type Member, ROLE_LABELS, type Role, type WithId } from '@onlineboard/shared';
 import { Crown, DoorOpen, Eye, MoreVertical, Shield, UserMinus, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { changeMemberRole, removeMember } from '@/features/campaigns/api';
+import {
+  changeMemberRole,
+  MEMBER_COLORS,
+  removeMember,
+  updateMyMemberProfile,
+} from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { relativeTime } from '@/lib/format';
 import { Avatar } from '@/ui/Avatar';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { Input } from '@/ui/Field';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/ui/Menu';
 
 const ROLE_ICON: Record<Role, typeof Crown> = { gm: Crown, cogm: Shield, player: UserRound, spectator: Eye };
 const ROLE_TONE = { gm: 'gold', cogm: 'arcane', player: 'moss', spectator: 'neutral' } as const;
+
+function MyProfileCard() {
+  const { campaign, me } = useCampaignContext();
+  const [name, setName] = useState(me.displayName);
+  const [color, setColor] = useState(me.color);
+  const [busy, setBusy] = useState(false);
+  const dirty = name.trim() !== me.displayName || color !== me.color;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      await updateMyMemberProfile(campaign.id, me.id, { displayName: name.trim(), color });
+      toast.success('Présentation mise à jour.');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="surface flex flex-col gap-4 p-4 sm:flex-row sm:items-end">
+      <Avatar name={name || me.displayName} src={me.photoURL} color={color} size={44} />
+      <div className="flex flex-1 flex-col gap-1.5">
+        <label htmlFor="my-table-name" className="text-xs tracking-wide text-ink-300 uppercase">
+          Mon nom à cette table
+        </label>
+        <Input id="my-table-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-xs tracking-wide text-ink-300 uppercase">Couleur</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {MEMBER_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              aria-label={`Couleur ${c}`}
+              aria-pressed={color === c}
+              className={cn(
+                'h-7 w-7 rounded-full border-2 transition-transform hover:scale-110',
+                color === c ? 'border-white' : 'border-transparent',
+              )}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <Button type="submit" variant="primary" loading={busy} disabled={!dirty || !name.trim()}>
+        Enregistrer
+      </Button>
+    </form>
+  );
+}
 
 export function Members() {
   const { campaign, members, me, isGM, isOwner } = useCampaignContext();
@@ -37,6 +100,7 @@ export function Members() {
 
   return (
     <div className="flex flex-col gap-4">
+      <MyProfileCard />
       <div className="surface divide-y divide-ink-700/60">
         {members.map((m) => {
           const Icon = ROLE_ICON[m.role];
