@@ -1,6 +1,5 @@
 import { createBrowserRouter, Navigate, Outlet, useParams } from 'react-router';
 import { RequireAuth } from '@/features/auth/RequireAuth';
-import { TablePage } from '@/features/table/TablePage';
 import { CampaignHub, CampaignLayout } from '@/pages/campaign/CampaignLayout';
 import { Invites } from '@/pages/campaign/Invites';
 import { Library } from '@/pages/campaign/Library';
@@ -11,6 +10,7 @@ import { Dashboard } from '@/pages/Dashboard';
 import { Join } from '@/pages/Join';
 import { Landing } from '@/pages/Landing';
 import { NotFound, RouteError } from '@/pages/NotFound';
+import { FullPageSpinner } from '@/ui/Spinner';
 import { AppLayout } from './AppLayout';
 
 function LegacyTableRedirect() {
@@ -57,7 +57,14 @@ export const router = createBrowserRouter([
       {
         path: '/play/:cid',
         element: <CampaignLayout />,
-        children: [{ index: true, element: <TablePage /> }],
+        // Charge a la demande : PixiJS n'est telecharge qu'a l'ouverture de la table
+        children: [
+          {
+            index: true,
+            lazy: async () => ({ Component: (await import('@/features/table/TablePage')).TablePage }),
+            hydrateFallbackElement: <FullPageSpinner label="Déroulement de la carte…" />,
+          },
+        ],
       },
     ],
   },
