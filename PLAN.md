@@ -1,0 +1,430 @@
+# OnlineBoard — Plan d'action
+
+> Plateforme web de JDR en ligne : le MJ construit son univers (règles, cartes, personnages, scénarios, assets 2D/3D), les joueurs rejoignent et jouent selon ces règles, en temps réel.
+>
+> Cible : `https://board.manaorbit.app` · Firebase project : `onlineboard-6991f`
+
+---
+
+## 0. Décision techno : Node.js ou HTML/PHP ?
+
+**Ni l'un ni l'autre côté serveur.** Le site sera une **SPA statique** (HTML/JS/CSS) :
+
+| Rôle | Techno | Où ça tourne |
+|---|---|---|
+| Build (compilation TS → JS) | Node.js + Vite | GitHub Actions uniquement |
+| Hébergement du front | Fichiers statiques + `.htaccess` | Hostinger (n'importe quel plan, même mutualisé) |
+| Auth, BDD, temps réel, fichiers | Firebase (Auth, Firestore, Realtime DB, Storage) | Google Cloud |
+| Logique serveur de confiance | Cloud Functions (Node 22) | Google Cloud |
+
+- Hostinger n'a **pas besoin de Node.js** ni de PHP : il sert juste le dossier `dist/`.
+- PHP = utile **uniquement** si on choisit de stocker les uploads sur Hostinger plutôt que sur Firebase Storage (voir §10, question 1).
+- Flux : `push main` → Actions build → push du build sur la branche `deploy` → Hostinger (Git auto-deploy) le pose dans `public_html`.
+
+---
+
+## 1. Stack technique
+
+### Front
+| Besoin | Choix | Pourquoi |
+|---|---|---|
+| Framework | **React 19 + TypeScript + Vite** | Écosystème le plus riche (2D, 3D, éditeurs, dnd) |
+| Routing | React Router | Standard |
+| State global | Zustand | Léger, compatible moteur canvas hors React |
+| UI kit | Tailwind CSS v4 + Radix UI (shadcn/ui) | Accessible, thémable, rapide |
+| Icônes | lucide-react + game-icons (SVG libres) | |
+| Plateau 2D | **PixiJS v8** (moteur impératif, hors arbre React) | WebGL, perf sur grosses maps, filtres (lumière, brouillard) |
+| 3D | three.js + @react-three/fiber + drei | glTF/GLB, OBJ, FBX, STL |
+| Éditeur riche | TipTap | Journal, handouts, notes, mentions `@PNJ` |
+| Drag & drop UI | dnd-kit | Builder de fiches, inventaires, listes |
+| Graphe scénario | React Flow | Arborescence chapitres/scènes |
+| Dés 3D | @3d-dice/dice-box | Visuel ; le calcul reste dans notre moteur |
+| Sandbox scripts | quickjs-emscripten dans un Web Worker | Scripts MJ isolés, timeout, aucune fuite DOM/réseau |
+| Validation | Zod (schémas partagés front/functions) | |
+| i18n | i18next (FR d'abord, EN prêt) | |
+
+### Back (Firebase)
+| Service | Usage |
+|---|---|
+| **Auth** | Google Sign-In (popup) ; profils dans Firestore |
+| **Firestore** (`eur3` multi-région Europe) | Données persistantes : campagnes, règles, acteurs, scènes, journal, chat |
+| **Realtime Database** (`europe-west1`) | Éphémère haute fréquence : présence, curseurs, drag de tokens, pings, "X écrit…" |
+| **Storage** | Images, cartes, modèles 3D, audio, PDF |
+| **Cloud Functions v2** | Invitations, nettoyage fichiers, quotas, jets "de confiance", export/import |
+| **App Check** (reCAPTCHA Enterprise) | Anti-abus (phase 7) |
+
+### Outillage
+- Monorepo **pnpm workspaces**
+- Vitest (unit), `@firebase/rules-unit-testing` + Emulator Suite (règles de sécurité), Playwright (e2e)
+- ESLint + Prettier + typecheck en CI
+
+---
+
+## 2. Structure du dépôt
+
+```
+onlineboard/
+├─ apps/
+│  └─ web/                    # SPA React
+│     ├─ public/.htaccess     # rewrite SPA → index.html, cache, headers sécu
+│     └─ src/
+│        ├─ app/              # routes, layouts, providers
+│        ├─ features/         # auth, campaigns, assets, scenes, actors, rules, journal, chat, audio, combat, scenario
+│        ├─ board/            # moteur PixiJS (impératif) + bridge React
+│        ├─ three/            # viewer & scènes 3D
+│        ├─ lib/firebase/     # init, converters typés, hooks temps réel
+│        └─ ui/               # design system
+├─ packages/
+│  ├─ engine/                 # moteur de règles PUR (dés, formules, effets) – testable, partagé front/functions
+│  └─ shared/                 # types + schémas Zod
+├─ functions/                 # Cloud Functions
+├─ firebase/
+│  ├─ firestore.rules
+│  ├─ firestore.indexes.json
+│  ├─ database.rules.json
+│  └─ storage.rules
+├─ firebase.json · .firebaserc
+└─ .github/workflows/
+   ├─ ci.yml                  # lint, typecheck, tests, tests de règles (émulateurs)
+   ├─ deploy-web.yml          # build → branche `deploy` (Hostinger)
+   ├─ deploy-firebase.yml     # rules, indexes, functions (FIREBASE_SERVICE_ACCOUNT)
+   └─ bootstrap-firebase.yml  # one-shot manuel : APIs, BDD, domaines autorisés
+```
+
+---
+
+## 3. Infra & déploiement
+
+### 3.1 Bootstrap Firebase (workflow manuel `workflow_dispatch`, via `FIREBASE_SERVICE_ACCOUNT`)
+1. Activer les APIs : Firestore, Firebase Rules, Identity Toolkit, Realtime DB, Storage, Cloud Functions, Cloud Build, Artifact Registry, Eventarc.
+2. Créer la base Firestore `(default)` en `eur3` (⚠️ localisation **définitive**).
+3. Créer l'instance Realtime DB `europe-west1`.
+4. Ajouter `board.manaorbit.app` aux **domaines autorisés** Auth (Identity Toolkit Admin API `config.authorizedDomains`).
+5. Déployer règles + index.
+
+### 3.2 Étapes manuelles (console Firebase, 2 min)
+- [ ] **Auth → Sign-in method → Google → Activer** (crée le client OAuth automatiquement ; non automatisable proprement).
+- [ ] **Passer en plan Blaze** si Storage/Functions sur Firebase (voir §10) + **alerte budget** (ex. 5 €/mois).
+- [ ] Vérifier les rôles du compte de service : `Firebase Admin`, `Cloud Functions Admin`, `Service Account User`, `Service Usage Admin`.
+
+### 3.3 Hostinger
+- hPanel → **Avancé → Git** : repo `beerdeus/onlineboard`, branche **`deploy`**, dossier `public_html` du sous-domaine `board`.
+- Repo privé → ajouter la **clé SSH de déploiement** Hostinger dans GitHub (Settings → Deploy keys).
+- Activer l'**auto-deploy** (webhook Hostinger à coller dans GitHub → Webhooks).
+- SSL Let's Encrypt sur `board.manaorbit.app`.
+- `.htaccess` : rewrite SPA, cache long sur `/assets/*` (fichiers hashés), `no-cache` sur `index.html`, headers sécu (CSP, X-Frame-Options…).
+
+### 3.4 Clé API Firebase
+- Publique par design (sécurité = règles). Restreindre dans Google Cloud Console : referrers HTTP `board.manaorbit.app/*`, `localhost:*`, `*.web.app/*`.
+
+### 3.5 Optionnel : previews de PR
+- Firebase Hosting **preview channels** (gratuit) : chaque PR → URL temporaire `onlineboard-6991f--pr-12-xxxx.web.app`. Prod reste sur Hostinger.
+
+---
+
+## 4. Modèle de données
+
+### 4.1 Firestore
+```
+users/{uid}                                  profil : displayName, avatar, prefs (thème, langue, dés)
+invites/{code}                               campaignId, role, expiresAt, maxUses, uses
+
+campaigns/{cid}                              name, cover, ownerId, systemId, settings, status (prep|live|archived)
+  members/{uid}                              role (gm|cogm|player|spectator), characterIds[], color, joinedAt
+  systems/{sysId}                            ruleset complet (voir §6) — versionné
+  actors/{aid}                               PJ/PNJ/créatures : type, data (selon ruleset), ownerIds[], visibility
+    secret/gm                                champs MJ-only (notes, vraies stats cachées)
+  items/{iid}                                objets, sorts, capacités (types définis par le ruleset)
+  scenes/{sid}                               carte : background, grid, dimensions, layers, lighting, fog, audio, mode (2d|3d)
+    tokens/{tid}                             x, y, z?, rotation, size, actorId, layer, hidden, bars, conditions
+    walls/{wid}                              segments, type (mur|porte|fenêtre), état porte
+    lights/{lid}
+    drawings/{did}
+    regions/{rid}                            zones déclencheurs (triggers scénario)
+  journal/{jid}                              pages riches, dossiers, permissions par joueur, sections révélables
+  scenario/{nodeId}                          nœuds du scénario (chapitre/scène narrative) + liens
+  rollTables/{tid} · decks/{did}             tables aléatoires, paquets de cartes
+  macros/{mid}                               macros/scripts (owner, scope)
+  playlists/{pid}                            audio
+  combats/{cbid}                             initiative, tour, round, combattants
+  chat/{mid}                                 messages, jets (résultat détaillé), whispers (to[]), type
+  assets/{assetId}                           métadonnées fichiers : path, type, mime, size, w/h, thumbPath, tags, folder
+  sessions/{sessId}                          date planifiée, présences, résumé, XP distribuée
+```
+
+### 4.2 Realtime Database (éphémère)
+```
+presence/{cid}/{uid}         online, sceneId, lastSeen (onDisconnect)
+live/{sceneId}/cursors/{uid} x, y (throttle 20 Hz)
+live/{sceneId}/drag/{tid}    position pendant un drag → commit Firestore au drop
+live/{sceneId}/pings/{id}    ping/pointeur MJ (TTL court)
+live/{cid}/typing/{uid}
+live/{cid}/view              "forcer la vue" du MJ (scène + caméra)
+```
+
+### 4.3 Storage
+```
+campaigns/{cid}/assets/{assetId}/{original|thumb|web}.{ext}
+users/{uid}/avatar.webp
+```
+
+### 4.4 Permissions
+- **Rôles campagne** : `gm` (tout), `cogm` (tout sauf supprimer campagne/gérer membres), `player`, `spectator` (lecture seule de ce qui est visible).
+- **Niveau par entité** (acteur, journal, item…) : `none | limited (nom+image) | observer | owner`, par défaut + par joueur.
+- Firestore ne filtre pas les champs → **ce qui est secret va dans un sous-doc `secret/`** lisible MJ seul.
+- Requêtes joueurs alignées sur les règles : `where('visibleTo', 'array-contains-any', [uid, '*'])`.
+- Rôle vérifié dans les règles via `get(/campaigns/$(cid)/members/$(request.auth.uid))` (pas de custom claims : multi-campagnes).
+- Storage rules : cross-service `firestore.get()` pour vérifier l'appartenance ; limites taille/MIME.
+
+---
+
+## 5. Fonctionnalités MJ
+
+### 5.1 Campagnes
+- Création guidée (nom, couverture, système de règles : modèle ou vierge).
+- Invitation par **lien** ou **code** (expiration, nb d'utilisations, rôle attribué).
+- Gestion membres, co-MJ, transfert de propriété.
+- **Mode Préparation / Mode Jeu** : en prépa, les joueurs voient une salle d'attente ; le MJ édite tout librement.
+- Dupliquer / archiver / exporter (JSON + assets zip) / importer.
+
+### 5.2 Bibliothèque d'assets
+- Upload **drag & drop** multi-fichiers, barre de progression, reprise.
+- Types : images (PNG/JPG/WebP/GIF/AVIF/SVG), vidéos (WebM/MP4 pour cartes animées), **3D (GLB/glTF, OBJ, FBX, STL)**, audio (MP3/OGG/WAV), PDF.
+- Traitement client : conversion **WebP**, redimensionnement (max 8192 px), **miniatures**, aperçu 3D (rendu de vignette auto).
+- Dossiers, tags, recherche, filtres type, favoris, détection doublons (hash).
+- Quota par campagne affiché (jauge).
+- Glisser un asset → sur la carte (token/décor), dans le journal, dans le chat, sur une fiche.
+
+### 5.3 Système de règles (cf. §6)
+
+### 5.4 Acteurs (PJ, PNJ, créatures)
+- Fiche générée par le ruleset, éditeur de layout.
+- Bestiaire / annuaire PNJ avec dossiers, tags, recherche.
+- Génération rapide de PNJ (tables aléatoires : noms, traits).
+- Token par défaut (image, taille, barres, vision, aura).
+- Attribution d'un PJ à un joueur (owner).
+
+### 5.5 Scènes / cartes
+- Fond : image, vidéo, tuiles, couleur ; **mode 2D ou 3D**.
+- Grille carrée / hexagonale (pointe/plat) / aucune ; taille, unité (m, ft, cases), alignement assisté.
+- **Calques** : fond, décor, tokens, MJ (invisible joueurs), dessins, effets.
+- Murs & portes (dessin au clic, portes ouvrables, verrouillées, secrètes).
+- **Brouillard de guerre** : manuel (pinceau/rectangle) + **vision dynamique** (lignes de vue depuis tokens).
+- Éclairage dynamique (sources, rayons, couleur, animation torche).
+- Outils : mesure, gabarits de zone (cône, cercle, ligne, carré), dessin, texte, ping, "forcer la vue".
+- Régions-déclencheurs (entrée d'un token → script/action).
+- Navigation scènes en 1 clic (vignettes), pré-chargement.
+
+### 5.6 Scénario
+- **Graphe scénario** (React Flow) : chapitres → scènes narratives → embranchements.
+- Chaque nœud regroupe : carte, PNJ présents, handouts, playlist, notes MJ, rencontres, conditions.
+- Bouton **« Lancer cette scène »** : active carte + musique + révèle handouts en un geste.
+- Quêtes / objectifs visibles joueurs, timeline, horloges de progression.
+- Notes MJ épinglables à l'écran (écran du MJ).
+
+### 5.7 Journal & handouts
+- Pages riches (TipTap) : images, liens `@acteur`, `@scène`, boutons de jet inline `[[1d20+@for]]`.
+- Permissions par joueur, **sections secrètes révélables** progressivement.
+- « Montrer aux joueurs » (pop-up plein écran image/texte).
+
+### 5.8 Combat
+- Tracker d'initiative (formule du ruleset), tours/rounds, durées d'effets auto-décrémentées.
+- Ajout auto depuis les tokens sélectionnés, ennemis cachés, PV de groupe.
+
+### 5.9 Audio
+- Playlists (ambiance en boucle, effets), volumes par piste, fondus, synchro chez tous les joueurs ; volume local côté joueur.
+
+### 5.10 Outils divers
+- Tables aléatoires (pondérées, imbriquées), **paquets de cartes** (piocher, défausser, main privée).
+- Macros & hotbar.
+- Jets cachés (MJ seul), jets aveugles.
+
+---
+
+## 6. Moteur de règles (cœur de la personnalisation)
+
+Package `packages/engine`, pur TypeScript, 100 % testé, exécuté côté client (et côté Functions pour les jets de confiance).
+
+### 6.1 Ruleset = document JSON versionné
+- **Attributs** : nombre, texte, booléen, liste, ressource (valeur/max), dé, référence.
+- **Dérivés** : formules `floor((@for - 10) / 2)`, conditions `if(@niveau >= 5, 3, 2)`.
+- **Collections** : compétences, sorts, inventaire, capacités — types d'objets définis par le MJ avec leurs propres champs.
+- **Ressources** : PV, mana, munitions… avec règles de reset (repos, tour, scène).
+- **États/conditions** : icône, effets (modificateurs), durée.
+- **Effets actifs** : `+2 @def tant que "Bouclier" équipé`.
+- **Progression** : XP, niveaux, paliers débloquant capacités.
+- **Combat** : formule d'initiative, actions/tour.
+- **Création de personnage** : assistant à étapes (origine, classe, répartition points / achat / tirage, choix dans des listes), **contraintes validées** (budget, min/max, prérequis).
+
+### 6.2 Langage de dés
+`1d20+@for.mod` · `4d6kh3` (garder meilleurs) · `2d20kl1` · `3d6!` (explosif) · `10d10>=7` (pool de succès) · `1d100<=@competence` (sous seuil) · `d%` · `dF` (fudge) · `r<2` (relance) · `cs>=19` (critique) · groupes `{1d6,1d8}kh1`.
+- Résultat détaillé (chaque dé, gardés/barrés) + **templates d'affichage** (réussite, échec, critique, degrés de réussite).
+
+### 6.3 Trois niveaux d'automatisation
+| Niveau | Pour qui | Quoi |
+|---|---|---|
+| **N1 – Formules** | Tous | Champs calculés, boutons de jet dans les fiches |
+| **N2 – Déclencheurs visuels** | MJ sans code | « Quand [événement] si [condition] alors [actions] » : token entre une région, PV ≤ 0, début de tour, jet critique… → révéler handout, jouer son, appliquer état, changer scène, envoyer message |
+| **N3 – Scripts JS** | MJ avancé | Sandbox QuickJS (Worker, timeout, quotas) avec API `ctx.actor`, `ctx.roll()`, `ctx.chat()`, `ctx.scene`, `ctx.ui.prompt()` |
+
+### 6.4 Éditeur de fiches (no-code)
+- Builder drag & drop : onglets, colonnes, champs, barres, tableaux, boutons de jet, images, texte riche, listes d'items.
+- Layouts distincts PJ / PNJ / créature / objet.
+- Aperçu en direct avec données de test.
+
+### 6.5 Modèles fournis (génériques, libres de droits)
+- Vierge · d20 générique · d100 (pourcentage) · Pool de d6 · Pool de d10 · Narratif léger (2d6).
+
+---
+
+## 7. Fonctionnalités Joueur
+- Connexion Google en 1 clic, rejoindre via lien.
+- **Assistant de création de personnage** piloté par le ruleset (impossible de créer un perso invalide).
+- Fiche interactive : clic sur une stat = jet ; inventaire drag & drop ; états visibles.
+- Plateau : voir à travers le brouillard/vision, déplacer **ses** tokens, mesurer, pinger, dessiner (si autorisé).
+- Chat : messages, émotes, whispers, jets avec dés 3D, historique.
+- Journal personnel + handouts reçus + notes partagées du groupe.
+- Barre rapide (hotbar) avec ses macros/jets favoris.
+- **Vue mobile** dédiée : fiche + dés + chat + carte (pinch-zoom).
+
+---
+
+## 8. UI / UX
+
+### 8.1 Écrans
+1. **Landing / login** (Google).
+2. **Tableau de bord** : mes campagnes (MJ / joueur), prochaines sessions, invitations, « Créer une campagne ».
+3. **Hub campagne** : aperçu, membres, sessions, accès rapide prépa / table.
+4. **Ateliers MJ** (mode Prépa) : Règles · Acteurs · Scènes · Scénario · Journal · Bibliothèque · Audio · Tables & Decks.
+5. **Table de jeu** (VTT).
+
+### 8.2 Layout de la Table
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Campagne ▸ Scène ▾        ● ● ● joueurs présents    [Prépa/Live] │
+├───┬──────────────────────────────────────────────┬───────────┤
+│ O │                                              │ Chat/Dés  │
+│ u │                                              │ Acteurs   │
+│ t │              CANEVAS (2D / 3D)               │ Journal   │
+│ i │                                              │ Combat    │
+│ l │                                              │ Audio(MJ) │
+│ s │                                              │ Scènes(MJ)│
+├───┴──────────────────────────────────────────────┴───────────┤
+│ Hotbar macros / jets rapides        Carte perso rapide (PV…) │
+└──────────────────────────────────────────────────────────────┘
+Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
+```
+
+### 8.3 Principes
+- **Glisser-déposer partout** : asset → carte, acteur → carte, item → fiche, fichier OS → bibliothèque.
+- **Palette de commandes `Ctrl+K`** : chercher/ouvrir n'importe quoi, lancer une action.
+- Clic droit contextuel sur tout (token, mur, asset, message).
+- Raccourcis clavier + aide `?`.
+- **Undo/Redo** (pattern commande) sur l'éditeur de scène et le builder.
+- **Autosave** + indicateur d'état (sauvegardé / en cours / hors ligne).
+- Mises à jour **optimistes** ; squelettes de chargement ; états vides avec CTA.
+- Onboarding : tour guidé MJ (créer campagne → règles → carte → inviter) et joueur.
+- Thème sombre par défaut (clair dispo), couleur d'accent par campagne, accessibilité clavier/contraste.
+- Max 3 clics pour toute action fréquente en jeu.
+
+---
+
+## 9. Performance, coûts, sécurité
+
+### Performance / coûts
+- Listeners Firestore limités à la **scène active** ; désabonnement agressif.
+- Drag & curseurs via **RTDB** (pas de write Firestore à chaque frame) ; commit au drop.
+- Cache persistant hors ligne Firestore (`persistentLocalCache` multi-onglets).
+- Images WebP + miniatures ; `Cache-Control` long sur Storage ; lazy-load 3D (Draco/meshopt).
+- Pagination chat (50 derniers) ; archivage des vieux messages.
+- Code-splitting par route (le module 3D ne se charge que si besoin).
+- Quotas par campagne (ex. 2 Go) ; **alerte budget GCP**.
+
+### Sécurité
+- Règles Firestore/RTDB/Storage **testées en CI** sur émulateurs (matrice rôles × actions).
+- Validation des données dans les règles (types, tailles, champs autorisés).
+- Storage : limites taille (images 25 Mo, 3D 150 Mo, audio 50 Mo) + whitelist MIME.
+- Scripts MJ : sandbox QuickJS, aucun accès DOM/réseau/Firebase direct (API médiée).
+- Rendu riche assaini (pas de HTML brut injecté).
+- CSP stricte via `.htaccess`, App Check en phase 7.
+
+---
+
+## 10. Questions à trancher avant de coder
+
+1. **Plan Blaze Firebase OK ?** Ton bucket `*.firebasestorage.app` (nouveau format) **exige Blaze** pour Storage ; Cloud Functions aussi. Coût réel pour un groupe d'amis ≈ 0 € (quotas gratuits), avec alerte budget.
+   - Sinon : uploads stockés sur **Hostinger via un endpoint PHP** qui vérifie le token Firebase (marche en Spark, plus de disque, mais moins intégré) et pas de Functions (invitations gérées par règles).
+2. **« Cartes »** = cartes de jeu (maps), cartes à jouer (decks), ou les deux ? (plan actuel : les deux)
+3. **Priorité 2D vs 3D** : je propose 2D complet d'abord, 3D (viewer de modèles + tokens 3D) ensuite, scène 3D complète en dernier.
+4. **Systèmes que vous jouez** (pour calibrer les modèles de règles fournis).
+5. **Taille typique** : nb de joueurs par table, nb de campagnes en parallèle.
+6. **Repo privé ?** (→ clé SSH de déploiement Hostinger).
+7. **Plan Hostinger** et sous-domaine `board` déjà créé ?
+
+---
+
+## 11. Roadmap
+
+Chaque phase = livrable déployé en prod, utilisable.
+
+### Phase 0 — Fondations
+- [ ] Monorepo pnpm, Vite/React/TS, Tailwind, lint, tests
+- [ ] Workflows : `ci`, `bootstrap-firebase`, `deploy-firebase`, `deploy-web`
+- [ ] Firestore/RTDB créés, domaines autorisés, règles « tout fermé »
+- [ ] Hostinger branché sur `deploy`, `.htaccess`, SSL
+- ✅ *Critère* : page d'accueil en ligne sur board.manaorbit.app, CI verte
+
+### Phase 1 — Comptes & campagnes
+- [ ] Login Google, profil, avatar
+- [ ] Dashboard, CRUD campagnes, membres/rôles, invitations lien/code
+- [ ] Bibliothèque d'assets (upload, WebP, miniatures, dossiers, tags, quotas)
+- [ ] Design system + layouts + palette `Ctrl+K` (squelette)
+- ✅ *Critère* : un MJ crée une campagne, upload des images, invite un joueur qui rejoint
+
+### Phase 2 — Table 2D temps réel
+- [ ] Moteur PixiJS : pan/zoom, grille carré/hex, calques
+- [ ] Scènes : fond image/vidéo, navigation, mode prépa/live
+- [ ] Tokens : drag synchro (RTDB → Firestore), taille, rotation, barres, états, visibilité
+- [ ] Présence, curseurs, pings, mesure, dessin, forcer la vue
+- [ ] Chat + jets de dés (moteur v1) + whispers + dés 3D
+- ✅ *Critère* : partie jouable « théâtre de l'esprit + carte » à 5 joueurs sans latence perceptible
+
+### Phase 3 — Moteur de règles & fiches
+- [ ] `packages/engine` : parser de dés complet, formules, effets, validation
+- [ ] Éditeur de ruleset (attributs, dérivés, ressources, états, types d'items)
+- [ ] Builder de fiches drag & drop
+- [ ] Assistant de création de personnage piloté par contraintes
+- [ ] Modèles de rulesets fournis
+- ✅ *Critère* : MJ définit un système maison de zéro, joueur crée un perso valide et lance des jets depuis sa fiche
+
+### Phase 4 — Contenu & narration
+- [ ] Journal riche, handouts, sections révélables, « montrer aux joueurs »
+- [ ] Bestiaire/PNJ, items, inventaires
+- [ ] Tracker de combat
+- [ ] Tables aléatoires, paquets de cartes, macros/hotbar
+- [ ] Graphe scénario + « Lancer cette scène »
+- ✅ *Critère* : un scénario complet préparé et joué de bout en bout sur la plateforme
+
+### Phase 5 — Immersion & automatisation
+- [ ] Murs/portes, vision dynamique, brouillard, éclairage
+- [ ] Audio synchronisé (playlists, ambiances, SFX)
+- [ ] Déclencheurs visuels N2 (régions, événements)
+- [ ] Scripts N3 (sandbox QuickJS) + API documentée
+- ✅ *Critère* : donjon avec exploration à vision limitée et pièges automatisés
+
+### Phase 6 — 3D
+- [ ] Viewer de modèles dans la bibliothèque (GLB/glTF/OBJ/FBX/STL), vignettes auto
+- [ ] Tokens 3D sur carte 2D (vue inclinée)
+- [ ] Scènes 3D complètes (décor 3D, caméra orbitale, déplacement sur grille 3D)
+- ✅ *Critère* : un combat joué sur une scène 3D
+
+### Phase 7 — Finitions
+- [ ] Vue mobile joueur, PWA installable
+- [ ] Import/export campagne, duplication, modèles communautaires
+- [ ] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
+- [ ] Planning de sessions (dates, dispo, rappels), résumé de session, XP
+
+---
+
+## 12. Prochaine étape
+Réponds aux questions du §10 → je lance la **Phase 0** (scaffold + workflows + bootstrap Firebase + déploiement Hostinger).
