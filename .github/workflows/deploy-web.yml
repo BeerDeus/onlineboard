@@ -1,0 +1,53 @@
+name: Deploy web (Hostinger)
+
+# Hostinger deploie la racine de la branche par defaut.
+# Ce workflow compile la SPA et commit le resultat dans /www de cette meme branche.
+on:
+  push:
+    paths:
+      - apps/web/**
+      - packages/**
+      - pnpm-lock.yaml
+      - package.json
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          VITE_BUILD_SHA: ${{ github.sha }}
+      - name: Publish build into /www
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --hard "origin/$GITHUB_REF_NAME"
+            rm -rf www && cp -r apps/web/dist www
+            git add -A www
+            if git diff --cached --quiet; then echo "No changes in build"; exit 0; fi
+            git commit -m "chore(deploy): build web ${GITHUB_SHA::7} [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

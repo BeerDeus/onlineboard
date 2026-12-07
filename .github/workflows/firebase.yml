@@ -1,0 +1,43 @@
+name: Deploy Firebase
+
+on:
+  push:
+    paths:
+      - firebase/**
+      - firebase.json
+      - .firebaserc
+      - scripts/firebase-bootstrap.sh
+      - .github/workflows/firebase.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-firebase
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: onlineboard-6991f
+
+jobs:
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Bootstrap (idempotent)
+        run: bash scripts/firebase-bootstrap.sh
+      - name: Deploy Firestore rules & indexes
+        run: pnpm exec firebase deploy --only firestore --project "$PROJECT_ID" --non-interactive
+      - name: Deploy Realtime Database rules
+        run: pnpm exec firebase deploy --only database --project "$PROJECT_ID" --non-interactive
+      - name: Deploy Storage rules
+        run: pnpm exec firebase deploy --only storage --project "$PROJECT_ID" --non-interactive

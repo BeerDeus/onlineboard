@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// OnlineBoard — Storage security rules
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function memberDoc(cid) {
+      return /databases/(default)/documents/campaigns/$(cid)/members/$(request.auth.uid);
+    }
+    function isMember(cid) { return signedIn() && firestore.exists(memberDoc(cid)); }
+    function isGM(cid) { return isMember(cid) && firestore.get(memberDoc(cid)).data.role in ['gm', 'cogm']; }
+
+    function isImage() { return request.resource.contentType.matches('image/(png|jpeg|webp|gif|avif|svg\\+xml)'); }
+    function isVideo() { return request.resource.contentType.matches('video/(webm|mp4)'); }
+    function isAudio() { return request.resource.contentType.matches('audio/(mpeg|ogg|wav|webm|mp4|aac|flac)'); }
+    function isModel() {
+      return request.resource.contentType.matches('model/(gltf-binary|gltf\\+json|obj|stl)')
+        || request.resource.contentType in ['application/octet-stream', 'application/sla'];
+    }
+    function isPdf() { return request.resource.contentType == 'application/pdf'; }
+    function mb(n) { return n * 1024 * 1024; }
+
+    function allowedAsset() {
+      return (isImage() && request.resource.size < mb(25))
+        || (isVideo() && request.resource.size < mb(200))
+        || (isAudio() && request.resource.size < mb(50))
+        || (isModel() && request.resource.size < mb(150))
+        || (isPdf() && request.resource.size < mb(50));
+    }
+
+    // Avatars utilisateurs
+    match /users/{uid}/{file=**} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && (request.resource == null || (isImage() && request.resource.size < mb(5)));
+    }
+
+    // Assets de campagne : lecture membres, ecriture MJ
+    match /campaigns/{cid}/{file=**} {
+      allow read: if isMember(cid);
+      allow create, update: if isGM(cid) && allowedAsset();
+      allow delete: if isGM(cid);
+    }
+  }
+}

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/cinzel/600.css";
+@import "@fontsource/cinzel/700.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cinzel", ui-serif, Georgia, serif;
+
+  --color-ink-950: #0b0a09;
+  --color-ink-900: #13110f;
+  --color-ink-850: #1a1714;
+  --color-ink-800: #221e1a;
+  --color-ink-700: #2f2a24;
+  --color-ink-600: #443d34;
+  --color-ink-400: #8a8173;
+  --color-ink-300: #b3a998;
+  --color-ink-100: #ece6da;
+
+  --color-gold-300: #f6d58a;
+  --color-gold-400: #e9b949;
+  --color-gold-500: #d29a2a;
+  --color-gold-600: #a8741b;
+
+  --color-ember-500: #d9573b;
+  --color-arcane-400: #8f8cf2;
+  --color-moss-400: #7cc08a;
+
+  --radius-card: 0.875rem;
+  --shadow-glow: 0 0 0 1px rgb(233 185 73 / 0.25), 0 8px 30px -8px rgb(233 185 73 / 0.25);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-ink-950 font-sans text-ink-100 antialiased;
+    background-image:
+      radial-gradient(1200px 600px at 10% -10%, rgb(233 185 73 / 0.07), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgb(143 140 242 / 0.06), transparent 60%);
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-wide;
+  }
+  ::selection {
+    @apply bg-gold-500/40 text-white;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold-400;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-700) transparent;
+  }
+}
+
+@layer components {
+  .surface {
+    @apply rounded-[var(--radius-card)] border border-ink-700/70 bg-ink-900/80 backdrop-blur-sm;
+  }
+  .gold-text {
+    @apply bg-gradient-to-b from-gold-300 to-gold-500 bg-clip-text text-transparent;
+  }
+  .divider-ornament {
+    @apply h-px w-full bg-gradient-to-r from-transparent via-gold-500/40 to-transparent;
+  }
+}

@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// =====================================================================
+// OnlineBoard — Firestore security rules
+// Tout est refuse par defaut. Chaque collection ouvre explicitement
+// ce qui est permis et valide la forme des donnees ecrites.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers generiques ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function changedOnly(keys) { return incoming().diff(existing()).affectedKeys().hasOnly(keys); }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function isStrOrNull(v, max) { return v == null || isStr(v, 0, max); }
+    function isNowTs(v) { return v is timestamp && v == request.time; }
+    function isColor(v) { return v is string && v.matches('^#[0-9a-fA-F]{6}$'); }
+
+    // ---------- Helpers campagne ----------
+    function campaignPath(cid) { return /databases/$(database)/documents/campaigns/$(cid); }
+    function memberPath(cid, uid) { return /databases/$(database)/documents/campaigns/$(cid)/members/$(uid); }
+    function invitePath(cid, code) { return /databases/$(database)/documents/campaigns/$(cid)/invites/$(code); }
+
+    function isMember(cid) { return signedIn() && exists(memberPath(cid, me())); }
+    function myRole(cid) { return get(memberPath(cid, me())).data.role; }
+    function isGM(cid) { return isMember(cid) && myRole(cid) in ['gm', 'cogm']; }
+    function isOwner(cid) { return signedIn() && get(campaignPath(cid)).data.ownerId == me(); }
+
+    // ---------- users/{uid} : profil prive ----------
+    match /users/{userId} {
+      function validUser(d) {
+        return d.keys().hasOnly(['displayName', 'photoURL', 'createdAt', 'lastLoginAt'])
+          && isStr(d.displayName, 1, 60)
+          && isStrOrNull(d.photoURL, 2048)
+          && d.createdAt is timestamp
+          && isNowTs(d.lastLoginAt);
+      }
+      allow read: if signedIn() && me() == userId;
+      allow create: if signedIn() && me() == userId && validUser(incoming()) && isNowTs(incoming().createdAt);
+      allow update: if signedIn() && me() == userId && validUser(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // ---------- campaigns/{cid} ----------
+    match /campaigns/{cid} {
+      function validCampaign(d) {
+        return d.keys().hasOnly(['name', 'description', 'coverUrl', 'ownerId', 'memberIds', 'maxPlayers',
+                                 'playerCount', 'status', 'session', 'system', 'createdAt', 'updatedAt'])
+          && isStr(d.name, 1, 80)
+          && isStr(d.description, 0, 2000)
+          && isStrOrNull(d.coverUrl, 2048)
+          && d.memberIds is list
+          && d.maxPlayers is int && d.maxPlayers >= 1 && d.maxPlayers <= 50
+          && d.playerCount is int && d.playerCount >= 0 && d.playerCount <= d.maxPlayers
+          && d.status in ['prep', 'live', 'archived']
+          && validSession(d.session)
+          && d.system is map && d.system.template in ['blank', 'd20', 'd100', 'pool', 'narrative'];
+      }
+
+      function validSession(x) {
+        return x is map
+          && x.keys().hasOnly(['title', 'scheduledAt', 'startedAt'])
+          && isStr(x.title, 0, 80)
+          && (x.scheduledAt == null || x.scheduledAt is timestamp)
+          && (x.startedAt == null || x.startedAt is timestamp);
+      }
+
+      // Ajout / retrait d'exactement un uid dans memberIds
+      function addsOnly(uid) {
+        return !(uid in existing().memberIds)
+          && incoming().memberIds.toSet() == existing().memberIds.toSet().union([uid].toSet())
+          && incoming().memberIds.size() == existing().memberIds.size() + 1;
+      }
+      function removesOne() {
+        return existing().memberIds.toSet().hasAll(incoming().memberIds.toSet())
+          && incoming().memberIds.size() == existing().memberIds.size() - 1
+          && existing().ownerId in incoming().memberIds;
+      }
+      function playerDelta(role) { return role == 'player' ? 1 : 0; }
+
+      // Rejoindre via invitation (batch : member + campaign + invite)
+      function isJoining() {
+        let after = getAfter(memberPath(cid, me()));
+        return signedIn()
+          && changedOnly(['memberIds', 'playerCount'])
+          && addsOnly(me())
+          && existsAfter(memberPath(cid, me()))
+          && incoming().playerCount == existing().playerCount + playerDelta(after.data.role)
+          && incoming().playerCount <= existing().maxPlayers;
+      }
+      // Quitter (batch : delete member + campaign)
+      function isLeaving() {
+        return signedIn()
+          && me() != existing().ownerId
+          && me() in existing().memberIds
+          && changedOnly(['memberIds', 'playerCount'])
+          && removesOne()
+          && !(me() in incoming().memberIds)
+          && !existsAfter(memberPath(cid, me()))
+          && incoming().playerCount == existing().playerCount - playerDelta(myRole(cid));
+      }
+      // Exclusion / changement de role par un MJ
+      function isGMRosterChange() {
+        return isGM(cid)
+          && changedOnly(['memberIds', 'playerCount'])
+          && (incoming().memberIds == existing().memberIds || removesOne())
+          && incoming().playerCount >= 0
+          && incoming().playerCount <= existing().maxPlayers;
+      }
+      function isGMSettingsChange() {
+        return isGM(cid)
+          && changedOnly(['name', 'description', 'coverUrl', 'maxPlayers', 'status', 'session', 'system', 'updatedAt'])
+          && isNowTs(incoming().updatedAt);
+      }
+
+      allow get: if signedIn() && me() in existing().memberIds;
+      allow list: if signedIn() && me() in existing().memberIds;
+
+      allow create: if signedIn()
+        && validCampaign(incoming())
+        && incoming().ownerId == me()
+        && incoming().memberIds == [me()]
+        && incoming().playerCount == 0
+        && isNowTs(incoming().createdAt)
+        && isNowTs(incoming().updatedAt)
+        && getAfter(memberPath(cid, me())).data.role == 'gm';
+
+      allow update: if validCampaign(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (isGMSettingsChange() || isGMRosterChange() || isJoining() || isLeaving());
+
+      allow delete: if isOwner(cid);
+
+      // ---------- members/{uid} ----------
+      match /members/{memberId} {
+        function validMember(d) {
+          return d.keys().hasOnly(['role', 'displayName', 'photoURL', 'color', 'inviteCode', 'joinedAt'])
+            && d.role in ['gm', 'cogm', 'player', 'spectator']
+            && isStr(d.displayName, 1, 60)
+            && isStrOrNull(d.photoURL, 2048)
+            && isColor(d.color)
+            && isStrOrNull(d.inviteCode, 40)
+            && isNowTs(d.joinedAt);
+        }
+        function inviteValidFor(code, role) {
+          let inv = get(invitePath(cid, code)).data;
+          return inv.active == true
+            && inv.role == role
+            && (inv.expiresAt == null || inv.expiresAt > request.time)
+            && (inv.maxUses == 0 || inv.uses < inv.maxUses)
+            && getAfter(invitePath(cid, code)).data.uses == inv.uses + 1;
+        }
+
+        allow read: if isMember(cid) || (signedIn() && memberId == me());
+
+        allow create: if signedIn() && memberId == me() && validMember(incoming()) && (
+          // Createur de la campagne (meme batch que la creation)
+          (!exists(campaignPath(cid))
+            && getAfter(campaignPath(cid)).data.ownerId == me()
+            && incoming().role == 'gm'
+            && incoming().inviteCode == null)
+          ||
+          // Rejoindre via invitation
+          (exists(campaignPath(cid))
+            && incoming().inviteCode is string
+            && inviteValidFor(incoming().inviteCode, incoming().role)
+            && me() in getAfter(campaignPath(cid)).data.memberIds)
+        );
+
+        allow update: if
+          // Le membre edite sa presentation
+          (signedIn() && memberId == me()
+            && changedOnly(['displayName', 'photoURL', 'color'])
+            && isStr(incoming().displayName, 1, 60)
+            && isStrOrNull(incoming().photoURL, 2048)
+            && isColor(incoming().color))
+          ||
+          // Un MJ change le role d'un membre (jamais le proprietaire, jamais vers 'gm')
+          (isGM(cid)
+            && memberId != get(campaignPath(cid)).data.ownerId
+            && changedOnly(['role'])
+            && incoming().role in ['cogm', 'player', 'spectator']
+            && (incoming().role != 'cogm' || isOwner(cid)));
+
+        allow delete: if
+          (signedIn() && memberId == me() && memberId != get(campaignPath(cid)).data.ownerId)
+          || (isGM(cid) && memberId != get(campaignPath(cid)).data.ownerId)
+          || isOwner(cid);
+      }
+
+      // ---------- invites/{code} ----------
+      match /invites/{code} {
+        function validInvite(d) {
+          return d.keys().hasOnly(['campaignId', 'campaignName', 'role', 'label', 'maxUses', 'uses',
+                                   'expiresAt', 'active', 'createdBy', 'createdAt'])
+            && d.campaignId == cid
+            && isStr(d.campaignName, 1, 80)
+            && d.role in ['player', 'spectator']
+            && isStr(d.label, 0, 60)
+            && d.maxUses is int && d.maxUses >= 0 && d.maxUses <= 1000
+            && d.uses is int && d.uses >= 0
+            && (d.expiresAt == null || d.expiresAt is timestamp)
+            && d.active is bool;
+        }
+
+        // Toute personne connectee qui possede le lien peut lire l'invitation (apercu avant de rejoindre)
+        allow get: if signedIn();
+        allow list: if isGM(cid);
+
+        allow create: if isGM(cid)
+          && code.size() >= 10
+          && validInvite(incoming())
+          && incoming().uses == 0
+          && incoming().createdBy == me()
+          && isNowTs(incoming().createdAt);
+
+        allow update: if validInvite(incoming()) && (
+          (isGM(cid) && changedOnly(['active', 'maxUses', 'expiresAt', 'role', 'label', 'campaignName']))
+          ||
+          // Consommation d'une utilisation par la personne qui rejoint (meme batch)
+          (signedIn()
+            && changedOnly(['uses'])
+            && incoming().uses == existing().uses + 1
+            && !exists(memberPath(cid, me()))
+            && getAfter(memberPath(cid, me())).data.inviteCode == code)
+        );
+
+        allow delete: if isGM(cid);
+      }
+    }
+  }
+}

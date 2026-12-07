@@ -1,0 +1,17 @@
+# OnlineBoard — Hostinger deploie la racine du repo.
+# Le site compile vit dans /www (pousse par GitHub Actions) : toute requete y est redirigee
+# en interne, le code source du repo n'est donc jamais servi.
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  RewriteCond %{REQUEST_URI} !^/www/
+  RewriteRule ^(.*)$ www/$1 [L]
+</IfModule>
