@@ -225,7 +225,9 @@ service cloud.firestore {
           && isNowTs(incoming().updatedAt);
         allow update: if isGM(cid)
           && validAsset(incoming())
-          && changedOnly(['name', 'folderId', 'tags', 'updatedAt'])
+          && changedOnly(['name', 'folderId', 'tags', 'thumbPath', 'thumbUrl', 'updatedAt'])
+          && (incoming().thumbPath == null
+              || incoming().thumbPath.matches('campaigns/' + cid + '/assets/' + assetId + '/.+'))
           && isNowTs(incoming().updatedAt);
         allow delete: if isGM(cid);
       }
@@ -316,10 +318,22 @@ service cloud.firestore {
             && v.explore is bool
             && v.resetAt is number);
         }
+        function validDecor(v) {
+          return v == null || (v is map
+            && v.keys().hasOnly(['assetId', 'url', 'ext', 'width', 'rotation', 'x', 'y', 'showMap'])
+            && isStrOrNull(v.assetId, 40)
+            && isStr(v.url, 1, 2048) && v.url.matches('^https?://.*')
+            && v.ext in ['glb', 'gltf', 'obj', 'fbx', 'stl']
+            && v.width is number && v.width >= 1 && v.width <= 400
+            && v.rotation is number
+            && v.x is number && v.y is number
+            && v.showMap is bool);
+        }
         function validScene(d) {
           return d.keys().hasOnly(['name', 'background', 'width', 'height', 'bgColor', 'grid', 'playersCanDraw',
-                                   'vision', 'sortKey', 'createdAt', 'updatedAt'])
+                                   'vision', 'decor', 'sortKey', 'createdAt', 'updatedAt'])
             && validVision(d.get('vision', null))
+            && validDecor(d.get('decor', null))
             && isStr(d.name, 1, 80)
             && (d.background == null || (d.background is map
                 && d.background.keys().hasOnly(['assetId', 'url', 'kind'])
@@ -363,11 +377,22 @@ service cloud.firestore {
               && v.dim is number && v.dim >= 0 && v.dim <= 120
               && isColor(v.color));
           }
+          function validTokenModel(v) {
+            return v == null || (v is map
+              && v.keys().hasOnly(['assetId', 'url', 'ext', 'scale'])
+              && isStrOrNull(v.assetId, 40)
+              && isStr(v.url, 1, 2048) && v.url.matches('^https?://.*')
+              && v.ext in ['glb', 'gltf', 'obj', 'fbx', 'stl']
+              && v.scale is number && v.scale >= 0.1 && v.scale <= 10);
+          }
           function validToken(d) {
             return d.keys().hasOnly(['name', 'imageUrl', 'assetId', 'x', 'y', 'size', 'rotation', 'layer', 'hidden',
                                      'locked', 'ownerIds', 'color', 'showName', 'bar', 'conditions', 'actorId',
-                                     'sight', 'light', 'createdAt', 'updatedAt'])
+                                     'sight', 'light', 'model', 'elevation', 'createdAt', 'updatedAt'])
               && isStrOrNull(d.get('actorId', null), 40)
+              && validTokenModel(d.get('model', null))
+              && d.get('elevation', 0) is number
+              && d.get('elevation', 0) >= -100 && d.get('elevation', 0) <= 100
               && validSight(d.get('sight', null))
               && validTokenLight(d.get('light', null))
               && isStr(d.name, 0, 80)
@@ -393,7 +418,7 @@ service cloud.firestore {
               && me() in existing().ownerIds
               && existing().locked == false
               && existing().hidden == false
-              && changedOnly(['x', 'y', 'rotation', 'bar', 'conditions', 'updatedAt'])
+              && changedOnly(['x', 'y', 'elevation', 'rotation', 'bar', 'conditions', 'updatedAt'])
               && (existing().bar == null
                   ? incoming().bar == null
                   : (incoming().bar != null

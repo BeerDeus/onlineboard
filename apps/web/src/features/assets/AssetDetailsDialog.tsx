@@ -1,6 +1,6 @@
-import { ASSET_KIND_LABELS, type Asset, type WithId } from '@onlineboard/shared';
+import { ASSET_KIND_LABELS, type Asset, fileExtension, type WithId } from '@onlineboard/shared';
 import { Copy, Download, ImagePlus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { updateCampaign } from '@/features/campaigns/api';
 import { formatBytes, formatDuration } from '@/lib/bytes';
@@ -11,11 +11,15 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Dialog } from '@/ui/Dialog';
 import { Field, Input, Select } from '@/ui/Field';
 import { AssetThumb } from './AssetThumb';
-import { deleteAssets, updateAsset } from './api';
+import { deleteAssets, setAssetThumbnail, updateAsset } from './api';
 import { type Folder, flattenTree } from './folders';
 import { TagInput } from './TagInput';
 
-function Preview({ asset }: { asset: Asset }) {
+const ModelViewer = lazy(() => import('@/features/three/ModelViewer'));
+const MODEL_EXTS = ['glb', 'gltf', 'obj', 'fbx', 'stl'] as const;
+type Ext = (typeof MODEL_EXTS)[number];
+
+function Preview({ cid, asset }: { cid: string; asset: WithId<Asset> }) {
   const box = 'max-h-[55vh] w-full bg-black/40';
   switch (asset.kind) {
     case 'image':
@@ -33,15 +37,29 @@ function Preview({ asset }: { asset: Asset }) {
       );
     case 'document':
       return <iframe src={asset.url} title={asset.name} className={`${box} h-[55vh]`} />;
-    default:
+    default: {
+      const ext = fileExtension(asset.storagePath) as Ext;
+      if (!MODEL_EXTS.includes(ext)) return <AssetThumb asset={asset} className="h-28 w-28" />;
       return (
-        <div className="flex flex-col items-center gap-3 bg-night-950/60 p-8 text-center">
-          <AssetThumb asset={asset} className="h-28 w-28" />
-          <p className="text-sm text-vellum-400">
-            L’aperçu 3D interactif arrive avec le module 3D (phase 6).
-          </p>
-        </div>
+        <Suspense
+          fallback={<p className="label-mono p-8 text-center text-vellum-400">Ouverture de l’atelier 3D…</p>}
+        >
+          <ModelViewer
+            url={asset.url}
+            ext={ext}
+            onThumbnail={(blob) =>
+              setAssetThumbnail(cid, asset, blob)
+                .then(() => {
+                  toast.success('Vignette régénérée.');
+                })
+                .catch((e) => {
+                  toast.error(errorMessage(e));
+                })
+            }
+          />
+        </Suspense>
       );
+    }
   }
 }
 
@@ -77,7 +95,7 @@ export function AssetDetailsDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={asset.name} size="xl">
       <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
-        <Preview asset={asset} />
+        <Preview cid={cid} asset={asset} />
         <div className="flex flex-col gap-4">
           <Field label="Nom">
             {(id) => (

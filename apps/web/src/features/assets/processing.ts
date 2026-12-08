@@ -128,6 +128,14 @@ async function processAudio(file: File, mime: string, ext: string): Promise<Proc
   }
 }
 
+async function processModel(file: File, mime: string, ext: string): Promise<ProcessedFile> {
+  // three.js n'est charge que pour les modeles 3D.
+  const { modelExt, thumbnailFromFile } = await import('@/features/three/models');
+  const me = modelExt(`x.${ext}`);
+  const thumb = me ? await thumbnailFromFile(file, me).catch(() => null) : null;
+  return { blob: file, mime, ext, width: null, height: null, duration: null, thumb };
+}
+
 /** Prepare un fichier avant upload : optimisation, dimensions, duree, miniature. */
 export async function processFile(
   file: File,
@@ -139,6 +147,7 @@ export async function processFile(
     if (kind === 'image') return await processImage(file, mime, ext);
     if (kind === 'video') return await processVideo(file, mime, ext);
     if (kind === 'audio') return await processAudio(file, mime, ext);
+    if (kind === 'model') return await processModel(file, mime, ext);
   } catch (e) {
     console.warn('[assets] traitement impossible, envoi brut', e);
   }

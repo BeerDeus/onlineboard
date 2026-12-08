@@ -1,6 +1,15 @@
 import { LIGHT_PRESETS, normalizeSight } from '@onlineboard/engine';
-import { TOKEN_CONDITIONS, type Token, type TokenBar, type WithId } from '@onlineboard/shared';
 import {
+  fileExtension,
+  MODEL_FORMATS,
+  type ModelFormat,
+  TOKEN_CONDITIONS,
+  type Token,
+  type TokenBar,
+  type WithId,
+} from '@onlineboard/shared';
+import {
+  Box,
   Eye,
   EyeOff,
   Lock,
@@ -15,6 +24,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { AssetPickerDialog } from '@/features/assets/AssetPickerDialog';
 import { MEMBER_COLORS } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { updateActorField } from '@/features/characters/api';
@@ -375,6 +385,9 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
             <Section title="Vision & lumière">
               <VisionFields token={token} save={save} />
             </Section>
+            <Section title="Figurine 3D">
+              <ModelFields token={token} save={save} />
+            </Section>
             <Section title="Fiche liée">
               <select
                 aria-label="Fiche liée"
@@ -442,6 +455,91 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
         )}
         {!canEdit && <p className="text-xs text-vellum-400">Ce jeton ne t’appartient pas.</p>}
       </div>
+    </div>
+  );
+}
+
+/** Figurine 3D (vue 3D / inclinee) et altitude d'un jeton (MJ). */
+function ModelFields({ token, save }: { token: WithId<Token>; save: (p: TokenPatch) => void }) {
+  const { cid } = useTable();
+  const [picking, setPicking] = useState(false);
+  const m = token.model ?? null;
+  return (
+    <div className="flex flex-col gap-2">
+      {m ? (
+        <>
+          <div className="flex items-center gap-2 text-xs text-vellum-200">
+            <Box className="h-3.5 w-3.5 text-ochre-400" />
+            <span className="font-mono uppercase">{m.ext}</span>
+            <span className="ml-auto flex gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setPicking(true)}>
+                Changer
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => save({ model: null })}>
+                Retirer
+              </Button>
+            </span>
+          </div>
+          <label className="flex items-center gap-2">
+            <span className="w-24 font-mono text-[10px] text-vellum-400">Échelle ×{m.scale.toFixed(2)}</span>
+            <input
+              type="range"
+              min={0.25}
+              max={4}
+              step={0.05}
+              value={m.scale}
+              aria-label="Échelle de la figurine"
+              onChange={(e) => save({ model: { ...m, scale: Number(e.target.value) } })}
+              className="flex-1 accent-ochre-400"
+            />
+          </label>
+        </>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<Box className="h-3.5 w-3.5" />}
+          onClick={() => setPicking(true)}
+        >
+          Choisir un modèle 3D
+        </Button>
+      )}
+      <div className="flex items-center gap-2">
+        <span className="w-24 font-mono text-[10px] text-vellum-400">Altitude (cases)</span>
+        <Input
+          type="number"
+          step={0.5}
+          min={-100}
+          max={100}
+          value={token.elevation ?? 0}
+          aria-label="Altitude"
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (Number.isFinite(v)) save({ elevation: Math.max(-100, Math.min(100, v)) });
+          }}
+          className="h-8 text-sm"
+        />
+      </div>
+      <AssetPickerDialog
+        cid={cid}
+        open={picking}
+        onOpenChange={setPicking}
+        kinds={['model']}
+        title="Figurine 3D du jeton"
+        onPick={(a) => {
+          const ext = fileExtension(a.storagePath) as ModelFormat;
+          if (!(MODEL_FORMATS as readonly string[]).includes(ext)) {
+            toast.error('Format de modèle non pris en charge.');
+            return;
+          }
+          setPicking(false);
+          save({
+            model: { assetId: a.id, url: a.url, ext, scale: m?.scale ?? 1 },
+            // Sans image, la vignette du modele sert de jeton sur la carte 2D
+            ...(token.imageUrl ? {} : { imageUrl: a.thumbUrl }),
+          });
+        }}
+      />
     </div>
   );
 }

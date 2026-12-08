@@ -127,6 +127,12 @@ export class VisionLayer {
     return this.lit.some((l) => pointInPolygon(p, l.dim));
   }
 
+  /** Brouillard courant en image (null si aucun brouillard affiche). */
+  fogCanvas(): HTMLCanvasElement | null {
+    if (!this.overlay.visible || !this.fogRT) return null;
+    return this.renderer.extract.canvas({ target: this.fogRT }) as HTMLCanvasElement;
+  }
+
   /** Le spectateur a-t-il au moins une source de vision ? */
   get hasSight(): boolean {
     return this.sightPolys.length > 0 || this.darkPolys.length > 0;

@@ -120,7 +120,16 @@ export async function createScene(cid: string, input: NewSceneInput): Promise<st
 export type ScenePatch = Partial<
   Pick<
     Scene,
-    'name' | 'background' | 'width' | 'height' | 'bgColor' | 'grid' | 'playersCanDraw' | 'vision' | 'sortKey'
+    | 'name'
+    | 'background'
+    | 'width'
+    | 'height'
+    | 'bgColor'
+    | 'grid'
+    | 'playersCanDraw'
+    | 'vision'
+    | 'decor'
+    | 'sortKey'
   >
 >;
 

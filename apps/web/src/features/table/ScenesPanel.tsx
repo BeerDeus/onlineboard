@@ -1,16 +1,32 @@
 import {
+  DECOR_LIMITS,
   DEFAULT_VISION,
   DISTANCE_UNITS,
+  fileExtension,
   GRID_TYPE_LABELS,
   GRID_TYPES,
   type GridSettings,
   type GridType,
+  MODEL_FORMATS,
+  type ModelFormat,
   SCENE_LIMITS,
   type Scene,
+  type SceneDecor,
   type SceneVision,
   type WithId,
 } from '@onlineboard/shared';
-import { ChevronLeft, Copy, Eye, ImagePlus, MapPinned, Plus, Settings2, Trash2, Users } from 'lucide-react';
+import {
+  Box,
+  ChevronLeft,
+  Copy,
+  Eye,
+  ImagePlus,
+  MapPinned,
+  Plus,
+  Settings2,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AssetPickerDialog } from '@/features/assets/AssetPickerDialog';
@@ -345,6 +361,16 @@ function SceneSettings({ scene, onBack }: { scene: WithId<Scene>; onBack: () => 
       })()}
 
       <div className="rule-double" />
+      <p className="label-mono text-wax-400">Décor 3D</p>
+      <DecorFields
+        draft={draft}
+        onChange={(decor, now) => {
+          setDraft({ ...draft, decor });
+          patch({ decor }, now);
+        }}
+      />
+
+      <div className="rule-double" />
       <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-vellum-200">
         Les joueurs peuvent dessiner
         <input
@@ -379,6 +405,127 @@ function SceneSettings({ scene, onBack }: { scene: WithId<Scene>; onBack: () => 
         }}
       />
     </div>
+  );
+}
+
+/** Decor 3D d'une scene : modele, emprise en cases, rotation, position, carte dessous. */
+function DecorFields({
+  draft,
+  onChange,
+}: {
+  draft: WithId<Scene>;
+  onChange: (decor: SceneDecor | null, now: boolean) => void;
+}) {
+  const { cid } = useTable();
+  const [picking, setPicking] = useState(false);
+  const d = draft.decor ?? null;
+  const gs = draft.grid.size || 70;
+  const set = (p: Partial<SceneDecor>, now = false) => d && onChange({ ...d, ...p }, now);
+  return (
+    <>
+      <Row label="Modèle">
+        <div className="flex gap-2">
+          <Button size="sm" icon={<Box className="h-4 w-4" />} onClick={() => setPicking(true)}>
+            {d ? 'Changer' : 'Choisir un décor'}
+          </Button>
+          {d && (
+            <Button size="sm" variant="ghost" onClick={() => onChange(null, true)}>
+              Retirer
+            </Button>
+          )}
+        </div>
+      </Row>
+      {d ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Row label="Emprise (cases)">
+              <Input
+                type="number"
+                aria-label="Emprise du décor"
+                value={d.width}
+                min={DECOR_LIMITS.minWidth}
+                max={DECOR_LIMITS.maxWidth}
+                onChange={(e) =>
+                  set({ width: clampInt(e.target.value, DECOR_LIMITS.minWidth, DECOR_LIMITS.maxWidth) })
+                }
+              />
+            </Row>
+            <Row label="Rotation">
+              <Select
+                aria-label="Rotation du décor"
+                value={String(d.rotation)}
+                onChange={(e) => set({ rotation: Number(e.target.value) }, true)}
+              >
+                {[0, 90, 180, 270].map((r) => (
+                  <option key={r} value={r}>
+                    {r}°
+                  </option>
+                ))}
+              </Select>
+            </Row>
+            <Row label="Centre X (cases)">
+              <Input
+                type="number"
+                step={0.5}
+                value={Math.round((d.x / gs) * 10) / 10}
+                onChange={(e) => set({ x: (Number(e.target.value) || 0) * gs })}
+              />
+            </Row>
+            <Row label="Centre Y (cases)">
+              <Input
+                type="number"
+                step={0.5}
+                value={Math.round((d.y / gs) * 10) / 10}
+                onChange={(e) => set({ y: (Number(e.target.value) || 0) * gs })}
+              />
+            </Row>
+          </div>
+          <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-vellum-200">
+            Carte 2D sous le décor
+            <input
+              type="checkbox"
+              checked={d.showMap}
+              onChange={(e) => set({ showMap: e.target.checked }, true)}
+              className="h-4 w-4 accent-wax-500"
+            />
+          </label>
+        </>
+      ) : (
+        <p className="text-[11px] text-vellum-400">
+          Un décor 3D (GLB, glTF, OBJ, FBX, STL) transforme la scène en scène 3D : elle s’ouvre en vue 3D chez
+          tous, les jetons se déplacent case par case sur le décor (altitude comprise). Sans décor, le bouton
+          « Vue 3D » montre la carte inclinée avec les figurines.
+        </p>
+      )}
+      <AssetPickerDialog
+        cid={cid}
+        open={picking}
+        onOpenChange={setPicking}
+        kinds={['model']}
+        title="Décor 3D de la scène"
+        onPick={(a) => {
+          const ext = fileExtension(a.storagePath) as ModelFormat;
+          if (!(MODEL_FORMATS as readonly string[]).includes(ext)) {
+            toast.error('Format de modèle non pris en charge.');
+            return;
+          }
+          setPicking(false);
+          onChange(
+            {
+              assetId: a.id,
+              url: a.url,
+              ext,
+              width: d?.width ?? clampInt(Math.max(draft.width, draft.height) / gs, 1, 400),
+              rotation: d?.rotation ?? 0,
+              x: d?.x ?? draft.width / 2,
+              y: d?.y ?? draft.height / 2,
+              showMap: d?.showMap ?? !!draft.background,
+            },
+            true,
+          );
+        }}
+      />
+    </>
   );
 }
 

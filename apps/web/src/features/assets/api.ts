@@ -155,6 +155,17 @@ export function updateAsset(
   return updateDoc(doc(assetsCol(cid), id), { ...patch, updatedAt: serverTimestamp() });
 }
 
+/** Remplace la vignette d'un asset (ex. vignette 3D regeneree). */
+export async function setAssetThumbnail(cid: string, asset: WithId<Asset>, blob: Blob): Promise<void> {
+  const thumbPath = `campaigns/${cid}/assets/${asset.id}/thumb.webp`;
+  const t = await uploadBytes(storageRef(storage, thumbPath), blob, {
+    contentType: 'image/webp',
+    cacheControl: 'no-cache',
+  });
+  const thumbUrl = await getDownloadURL(t.ref);
+  await updateDoc(doc(assetsCol(cid), asset.id), { thumbPath, thumbUrl, updatedAt: serverTimestamp() });
+}
+
 export async function moveAssets(cid: string, ids: string[], folderId: string | null): Promise<void> {
   for (let i = 0; i < ids.length; i += 400) {
     const batch = writeBatch(db);

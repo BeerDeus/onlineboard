@@ -382,6 +382,20 @@ describe('bibliotheque (assets & dossiers)', () => {
     await assertFails(
       updateDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), { size: 1, updatedAt: serverTimestamp() }),
     );
+    // Vignette regeneree (modeles 3D) : seulement dans le dossier de l'asset
+    await assertSucceeds(
+      updateDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), {
+        thumbPath: `campaigns/${CID}/assets/a1/thumb.webp`,
+        thumbUrl: 'https://x/thumb.webp',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1'), {
+        thumbPath: `campaigns/${CID}/assets/a9/thumb.webp`,
+        updatedAt: serverTimestamp(),
+      }),
+    );
     await assertSucceeds(deleteDoc(doc(as('gm'), 'campaigns', CID, 'assets', 'a1')));
   });
 

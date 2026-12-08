@@ -112,7 +112,8 @@ const shot = async (page, name) => {
 
   // MJ lance -> le joueur entre automatiquement
   await gm.getByRole('button', { name: 'Lancer la partie' }).click();
-  await pl.getByText('La table de jeu').waitFor({ timeout: 15000 });
+  await pl.waitForURL('**/play/**', { timeout: 15000 });
+  await pl.getByText('Le MJ prépare la scène').waitFor({ timeout: 15000 });
   await shot(pl, '12-player-table-live');
   await shot(gm, '13-hub-live');
 

@@ -91,6 +91,9 @@ const MONO = 'IBM Plex Mono, monospace';
  * Moteur du plateau 2D (PixiJS, imperatif, hors arbre React).
  * React lui pousse l'etat (scene, jetons, dessins, curseurs) et recoit des evenements.
  */
+/** Methodes sans effet sur le rendu : pas de frame supplementaire. */
+const READ_ONLY = new Set(['constructor', 'tick', 'renderFrame', 'updateVision', 'fogImage', 'tokenVisible']);
+
 export class BoardEngine {
   readonly app: Application;
   private readonly el: HTMLElement;
@@ -170,8 +173,7 @@ export class BoardEngine {
     // on marque la frame comme a redessiner. Le tick et la boucle de rendu sont exclus.
     const proto = BoardEngine.prototype as unknown as Record<string, unknown>;
     for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key === 'constructor' || key === 'tick' || key === 'renderFrame' || key === 'updateVision')
-        continue;
+      if (READ_ONLY.has(key)) continue;
       const fn = proto[key];
       if (typeof fn !== 'function') continue;
       (this as unknown as Record<string, unknown>)[key] = function (this: BoardEngine, ...args: unknown[]) {
@@ -179,6 +181,20 @@ export class BoardEngine {
         return (fn as (...a: unknown[]) => unknown).apply(this, args);
       };
     }
+  }
+
+  /** Incremente a chaque recalcul du brouillard (la vue 3D s'en sert pour se mettre a jour). */
+  fogVersion = 0;
+
+  /** Brouillard du joueur en image (alpha = obscurite), a l'echelle de la scene ; null si aucun. */
+  fogImage(): HTMLCanvasElement | null {
+    if (this.viewer.isGM) return null;
+    return this.vision?.fogCanvas() ?? null;
+  }
+
+  /** Le jeton est-il visible du spectateur (meme logique que le plateau 2D) ? */
+  tokenVisible(id: string): boolean {
+    return this.tokens.get(id)?.visible ?? false;
   }
 
   /** Force le rendu de la prochaine frame (textures chargees en asynchrone, etc.). */
@@ -800,6 +816,7 @@ export class BoardEngine {
       isGM: this.viewer.isGM,
       uid: this.viewer.uid,
     });
+    this.fogVersion++;
     // Jetons hors de vue : caches au joueur (sauf les siens)
     const fog = !this.viewer.isGM && !!scene.vision?.fog;
     for (const sprite of this.tokens.values()) {

@@ -4,8 +4,8 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 **Lire aussi `PLAN.md`** : feuille de route (§11), décisions (§10), identité visuelle (§8.4).
 
 ## État
-- Phases 0 → 5 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Prochaine : **Phase 6** (3D), puis 7.
+- Phases 0 → 6 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
+- Prochaine : **Phase 7** (finitions).
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -34,6 +34,7 @@ apps/web/src
     scenario/     graphe (api.ts, ScenarioQuick a la table) ; page dans pages/campaign/Scenario.tsx (React Flow, lazy)
     vision/       murs/portes/lumieres (WallLayer, VisionLayer dans board/), VisionEditor
     audio/        playlists + canaux `sound/{chid}` ; SoundPlayer (<audio>, heure serveur RTDB), SoundProvider, AudioPanel, SoundControl
+    three/        3D (three.js, toujours en import dynamique) : models.ts (chargement/normalisation, vignettes), ModelViewer, Table3D (moteur imperatif de la vue 3D), TableView3D
     automation/   regions, declencheurs, scripts : AutomationRunner (leader Web Locks, cote MJ), sandbox.ts (QuickJS), RegionEditor, TriggerEditor ; page pages/campaign/Automation.tsx
   pages/campaign/ pages du hub (rail numéroté)
   ui/             design system
@@ -74,6 +75,9 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - Le plateau recadre la caméra à l'ouverture : attendre ~1 s avant de cliquer une porte/jeton par coordonnées (11-automation réessaie).
 - Automatisation : rien ne se déclenche sans un onglet MJ ouvert sur la table ; un seul onglet exécute (verrou). Les déplacements faits par l'automatisation sont ignorés par la détection de régions (anti-boucle).
 - QuickJS (`quickjs-emscripten`) est importé dynamiquement : ne pas l'importer statiquement depuis un module de la table.
+- Les tests de règles lancés contre les émulateurs de dev **remplacent les règles** de l'émulateur : ensuite, recharger `firestore.rules` (`curl -X PUT …/emulator/v1/projects/onlineboard-6991f:securityRules` avec `{"rules":{"files":[{"name":"firestore.rules","content":…}]}}`), sinon les écritures de l'appli restent bloquées sans erreur.
+- Jeton déposé sur la carte : il est sélectionné à l'accusé de réception du serveur (après l'instantané local) ; en e2e, attendre cette sélection avant de cliquer un autre jeton.
+- Vue 3D : `window.__table3d` (émulateurs) expose `debug()`, `screenOf(x, y, altitude)` et `screenPosition(id)` pour cliquer dans la scène. Chat : `/r 1d20+4 # Libellé` (le libellé suit `#`).
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
 ## Déploiement (automatique sur push)

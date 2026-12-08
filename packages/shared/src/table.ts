@@ -47,6 +47,8 @@ export interface Scene {
   playersCanDraw: boolean;
   /** Vision dynamique (absente = tout est visible). */
   vision?: SceneVision | null;
+  /** Decor 3D : la scene s'ouvre alors en vue 3D. */
+  decor?: SceneDecor | null;
   sortKey: number;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
@@ -62,6 +64,26 @@ export interface SceneVision {
   /** Horodatage de remise a zero de l'exploration (ms). */
   resetAt: number;
 }
+
+export const MODEL_FORMATS = ['glb', 'gltf', 'obj', 'fbx', 'stl'] as const;
+export type ModelFormat = (typeof MODEL_FORMATS)[number];
+
+export interface SceneDecor {
+  assetId: string | null;
+  url: string;
+  ext: ModelFormat;
+  /** Emprise au sol (plus grande dimension horizontale), en cases. */
+  width: number;
+  /** Rotation autour de la verticale, en degres. */
+  rotation: number;
+  /** Centre du decor en pixels de scene. */
+  x: number;
+  y: number;
+  /** Afficher la carte 2D sous le decor. */
+  showMap: boolean;
+}
+
+export const DECOR_LIMITS = { minWidth: 1, maxWidth: 400 } as const;
 
 export const DEFAULT_VISION: SceneVision = { fog: true, darkness: 0, explore: true, resetAt: 0 };
 
@@ -140,9 +162,23 @@ export interface Token {
   sight?: { enabled: boolean; range: number | null; darkvision: number } | null;
   /** Lumiere portee (torche…). Rayons en cases. */
   light?: { bright: number; dim: number; color: string } | null;
+  /** Figurine 3D (vue 3D / inclinee). */
+  model?: TokenModel | null;
+  /** Altitude en cases (vue 3D). */
+  elevation?: number;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
 }
+
+export interface TokenModel {
+  assetId: string | null;
+  url: string;
+  ext: ModelFormat;
+  /** Echelle relative a la taille du jeton (1 = emprise d'une case par taille). */
+  scale: number;
+}
+
+export const TOKEN_MODEL_LIMITS = { minScale: 0.1, maxScale: 10, maxElevation: 100 } as const;
 
 export const TOKEN_CONDITIONS = [
   'à terre',

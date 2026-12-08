@@ -11,6 +11,7 @@ import type {
 } from '@onlineboard/shared';
 import {
   BookOpen,
+  Box,
   ChevronLeft,
   Eye,
   Layers,
@@ -26,7 +27,7 @@ import {
   Swords,
   Users,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { BoardCallbacks, BoardEngine, RemoteCursor, Tool } from '@/board/BoardEngine';
@@ -101,6 +102,8 @@ import { TokenInspector } from './TokenInspector';
 import { placeAssetToken, type TokenPlacement, TokensPanel } from './TokensPanel';
 import { Toolbar } from './Toolbar';
 import { ToolsPanel } from './ToolsPanel';
+
+const TableView3D = lazy(() => import('@/features/three/TableView3D'));
 
 const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
 const NO_WALLS: WithId<WallDoc>[] = [];
@@ -237,6 +240,13 @@ function TableRoom() {
   const [selectedWall, setSelectedWall] = useState<string | null>(null);
   const [selectedLight, setSelectedLight] = useState<string | null>(null);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
+  // Vue 3D : par defaut sur les scenes a decor 3D, sinon au choix de chacun
+  const [view3d, setView3d] = useState(false);
+  const hasDecor = !!scene?.decor;
+  useEffect(() => {
+    setView3d(hasDecor);
+    if (hasDecor) setTool('select');
+  }, [scene?.id, hasDecor]);
 
   // ---------- Temps reel ----------
   const [realtimeReady, setRealtimeReady] = useState(false);
@@ -448,6 +458,7 @@ function TableRoom() {
         r: 'regions',
       };
       if (map[k] && scene) {
+        if (view3d) return;
         if (k === 'd' && !isGM && !scene.playersCanDraw) return;
         if ((k === 'w' || k === 'l' || k === 'r') && !isGM) return;
         setTool(map[k]);
@@ -502,7 +513,7 @@ function TableRoom() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [engine, scene, sceneId, selected, isGM, uid, cid, selectedWall, selectedLight]);
+  }, [engine, scene, sceneId, selected, isGM, uid, cid, selectedWall, selectedLight, view3d]);
 
   const ctx: TableContextValue = {
     cid,
@@ -628,6 +639,26 @@ function TableRoom() {
                 )}
               </div>
               <div className="ml-auto flex items-center gap-3">
+                {scene && (
+                  <button
+                    type="button"
+                    aria-pressed={view3d}
+                    onClick={() => {
+                      setView3d((v) => !v);
+                      setTool('select');
+                    }}
+                    className={cn(
+                      'cut-sm flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider',
+                      view3d
+                        ? 'bg-ochre-400/15 text-ochre-400 shadow-[inset_0_0_0_1px_var(--color-ochre-400)]'
+                        : 'text-vellum-300 shadow-[inset_0_0_0_1px_var(--color-night-600)] hover:text-vellum-50',
+                    )}
+                    title={view3d ? 'Revenir à la carte 2D' : 'Vue 3D inclinée (figurines, décor)'}
+                  >
+                    <Box className="h-3.5 w-3.5" />
+                    Vue 3D
+                  </button>
+                )}
                 <SoundControl />
                 <div className="hidden -space-x-1.5 sm:flex" title="Présents">
                   {online.map((p) => (
@@ -680,7 +711,7 @@ function TableRoom() {
             </header>
 
             <div className="relative flex min-h-0 flex-1">
-              <Toolbar />
+              {!view3d && <Toolbar />}
               <div className="relative min-w-0 flex-1 overflow-hidden">
                 <BoardCanvas
                   callbacks={callbacks}
@@ -688,6 +719,17 @@ function TableRoom() {
                   onDropAsset={isGM ? onDropAsset : undefined}
                   onDropActor={isGM ? onDropActor : undefined}
                 />
+                {view3d && scene && (
+                  <Suspense
+                    fallback={
+                      <div className="label-mono absolute inset-0 flex items-center justify-center bg-night-950 text-vellum-400">
+                        Mise en place de la vue 3D…
+                      </div>
+                    }
+                  >
+                    <TableView3D />
+                  </Suspense>
+                )}
 
                 {system &&
                   openSheets.map((id, i) => {
@@ -735,8 +777,8 @@ function TableRoom() {
                 )}
 
                 {scene && <Hotbar />}
-                {isGM && scene && <VisionEditor />}
-                {isGM && scene && <RegionEditor />}
+                {isGM && scene && !view3d && <VisionEditor />}
+                {isGM && scene && !view3d && <RegionEditor />}
                 {blind && (
                   <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2">
                     <p className="cut-sm border-l-2 border-ochre-400 bg-night-900/90 px-4 py-2 text-sm text-vellum-200">

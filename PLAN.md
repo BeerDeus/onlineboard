@@ -368,6 +368,9 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Scripts | QuickJS (WASM) chargé à la demande ; le script émet des commandes appliquées ensuite par l’hôte ; limites 1 s, 16 Mo, 60 actions, 20 000 caractères |
 | Vision | Brouillard d’exploration mémorisé localement par client ; blocage des murs appliqué côté client (les règles ne vérifient pas les trajectoires) ; portes secrètes lisibles dans les données brutes (fuite mineure acceptée) |
 | Audio | `<audio>` HTML (pas de Web Audio, donc pas de CORS) calé sur l’heure serveur RTDB ; le client du MJ fait avancer les playlists ; volume local par appareil |
+| 3D | three.js, chargé seulement à l’ouverture d’un modèle ou de la vue 3D. 1 unité = 1 case ; les positions restent en pixels de scène (mêmes données que la 2D) + `elevation` en cases. Le plateau 2D reste monté sous la vue 3D : il calcule toujours brouillard, murs et visibilité, que la vue 3D réutilise |
+| Brouillard en 3D | Projeté du dessus dans les shaders du sol et du décor (texture du brouillard 2D) ; jetons hors de vue masqués. La géométrie du décor reste chargée chez le joueur (fichier statique) |
+| Modèles 3D | Fichier unique : GLB conseillé ; un glTF avec fichiers externes (.bin, textures) n’est pas pris en charge. OBJ sans MTL et STL reçoivent un matériau par défaut. Grille dessinée en 3D pour les grilles carrées seulement (l’aimantation hexagonale fonctionne) |
 | Règles | Style donjons & dragons mais entièrement paramétrable par le MJ |
 | Joueurs | Nombre max défini par le MJ à la création, modifiable ; campagnes illimitées par MJ |
 | Invitations | Le lien fait **rejoindre la campagne**, pas la partie : salle d'attente jusqu'au lancement manuel par le MJ, avec date/heure planifiée et compte à rebours |
@@ -441,11 +444,11 @@ Chaque phase = livrable déployé en prod, utilisable.
 - [x] Scripts N3 (sandbox QuickJS) + API documentée — atelier `Automatisation` (éditeur, test à blanc, référence), API `ob` dans `docs/SCRIPTING.md`, limites 1 s / 16 Mo / 60 actions
 - ✅ *Critère* : donjon avec exploration à vision limitée et pièges automatisés — *vérifié* : `tests/e2e/09` → `11` (MJ + joueur, émulateurs)
 
-### Phase 6 — 3D
-- [ ] Viewer de modèles dans la bibliothèque (GLB/glTF/OBJ/FBX/STL), vignettes auto
-- [ ] Tokens 3D sur carte 2D (vue inclinée)
-- [ ] Scènes 3D complètes (décor 3D, caméra orbitale, déplacement sur grille 3D)
-- ✅ *Critère* : un combat joué sur une scène 3D
+### Phase 6 — 3D ✅
+- [x] Viewer de modèles dans la bibliothèque (GLB/glTF/OBJ/FBX/STL), vignettes auto — three.js chargé à la demande, aperçu orbital (animations jouées), vignette rendue à l’envoi et « Régénérer la vignette »
+- [x] Tokens 3D sur carte 2D (vue inclinée) — « Figurine 3D » dans l’inspecteur du jeton (échelle, altitude), bouton « Vue 3D » : carte en sol texturé, figurines (ou silhouettes pour les jetons 2D), noms, anneau de sélection / de tour
+- [x] Scènes 3D complètes (décor 3D, caméra orbitale, déplacement sur grille 3D) — « Décor 3D » dans les réglages de scène (emprise en cases, rotation, centre, carte dessous) ; la scène s’ouvre en 3D chez tous ; clic sur une case = déplacement aimanté, altitude prise sur le décor ; brouillard projeté sur le sol et le décor
+- ✅ *Critère* : un combat joué sur une scène 3D — *vérifié* : `tests/e2e/12-3d.cjs` (MJ + joueur : initiative, déplacements en 3D, montée sur une estrade, jet d’attaque, brouillard)
 
 ### Phase 7 — Finitions
 - [ ] Vue mobile joueur, PWA installable
@@ -456,4 +459,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-**Phase 6 — 3D** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.
+**Phase 7 — Finitions** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.

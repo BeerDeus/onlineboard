@@ -1,8 +1,8 @@
 # Tests de bout en bout (Playwright + émulateurs Firebase)
 
 Scénarios multi-navigateurs (MJ + joueur) exécutés contre les émulateurs.
-Le mode émulateur expose trois crochets de test, **absents du build de production** :
-`window.__signInAs(nom, email)` (connexion Google simulée), `window.__board` (moteur du plateau) et `window.__sound` (lecteur audio local).
+Le mode émulateur expose quatre crochets de test, **absents du build de production** :
+`window.__signInAs(nom, email)` (connexion Google simulée), `window.__board` (moteur du plateau), `window.__sound` (lecteur audio local) et `window.__table3d` (vue 3D).
 
 ```bash
 # 1. Émulateurs (projet réel, données locales uniquement)
@@ -21,6 +21,7 @@ node tests/e2e/08-scenario.cjs   # graphe de scenario, « Lancer cette scene »
 node tests/e2e/09-vision.cjs     # murs, portes, brouillard, obscurite, lumieres
 node tests/e2e/10-audio.cjs      # playlists, synchro MJ/joueurs, effets, volume local, « Activer le son »
 node tests/e2e/11-automation.cjs # regions, pieges, declencheurs de porte, script QuickJS
+node tests/e2e/12-3d.cjs         # modeles 3D (vignettes, viewer), figurines, decor 3D, combat en 3D
 ```
 
 Captures : `$SHOTS_DIR` (par défaut `<tmp>/onlineboard-shots`). Chaque script affiche `Console errors: none` en cas de succès.
