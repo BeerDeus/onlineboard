@@ -17,7 +17,7 @@ DirectoryIndex index.html
   <FilesMatch "\.(js|css|woff2?|png|jpe?g|webp|avif|svg|glb|gltf|mp3|ogg)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
-  <FilesMatch "(index\.html|\.htaccess)$">
+  <FilesMatch "(index\.html|\.htaccess|sw\.js|manifest\.webmanifest)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>
