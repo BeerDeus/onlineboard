@@ -4,8 +4,8 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 **Lire aussi `PLAN.md`** : feuille de route (§11), décisions (§10), identité visuelle (§8.4).
 
 ## État
-- Phases 0 → 3 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Prochaine : **Phase 4**, puis 5, 6, 7.
+- Phases 0 → 4 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
+- Prochaine : **Phase 5**, puis 6, 7.
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -27,6 +27,11 @@ apps/web/src
     table/        TablePage + panneaux (chat, scènes, jetons, fiches, joueurs), realtime.ts (RTDB)
     rules/        éditeur du système de règles
     characters/   fiche (CharacterSheet), API, portraits
+    journal/      pages, aides de jeu, sections secretes, RichText
+    items/        catalogue d'objets, inventaires
+    combat/       tracker (etat combat/current)
+    tools/        tables aleatoires, paquets/mains, macros, commandes du chat (runCommand)
+    scenario/     graphe (api.ts, ScenarioQuick a la table) ; page dans pages/campaign/Scenario.tsx (React Flow, lazy)
   pages/campaign/ pages du hub (rail numéroté)
   ui/             design system
 packages/engine   logique pure testée : dés, grille, système de règles, modèles
@@ -54,6 +59,12 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - Glisser-déposer HTML5 : Playwright `locator.dragTo()` fonctionne avec Chromium.
 - Clics rapides sur des compteurs : garder une valeur locale optimiste (voir `ResourceBlock`).
 - Règles Firestore : utiliser `data.get('champ', defaut)` pour les champs ajoutés après coup.
+- Règles Firestore : garder les accès indexés (`i < list.size()`), sinon l'émulateur lève une exception Java et la requête reste bloquée.
+- Ensembles dans les règles : `a.toSet().difference(b.toSet()).size() == 0` plutôt que `hasAll/hasAny`.
+- Plateau Pixi : rendu à la demande (`BoardEngine.invalidate()`) ; toute nouvelle méthode publique met `dirty` automatiquement (enveloppe du constructeur).
+- React Flow v13 : `onNodesChange` reçoit un `NodeChangeset` (`changes.applyTo(nodes)`), `fitView` attend un padding en `'56px'` (un nombre n'a pas l'effet d'une fraction), et une poignée sous un `clip-path` n'est pas cliquable.
+- Abonnements partagés : `useSubscription(key, fn, { remember: true })` garde la dernière valeur entre montages (chat qui a besoin des tables).
+- Tests de règles lancés contre les émulateurs de dev (`FIRESTORE_EMULATOR_HOST=… pnpm exec vitest run --root firebase/tests`) : 3 tests Storage échouent (projet différent), normal ; ils passent via `pnpm test:rules` en CI.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
 ## Déploiement (automatique sur push)

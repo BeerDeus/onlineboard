@@ -84,6 +84,20 @@ export const router = createBrowserRouter([
                       </GMOnly>
                     ),
                   },
+                  {
+                    path: 'scenario',
+                    lazy: async () => {
+                      const { Scenario } = await import('@/pages/campaign/Scenario');
+                      return {
+                        element: (
+                          <GMOnly>
+                            <Scenario />
+                          </GMOnly>
+                        ),
+                      };
+                    },
+                    hydrateFallbackElement: <FullPageSpinner />,
+                  },
                   { path: 'journal', element: <Journal /> },
                   { path: 'journal/:jid', element: <Journal /> },
                   { path: 'members', element: <Members /> },

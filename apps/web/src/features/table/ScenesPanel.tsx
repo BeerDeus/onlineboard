@@ -12,6 +12,7 @@ import { ChevronLeft, Copy, Eye, ImagePlus, MapPinned, Plus, Settings2, Trash2, 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AssetPickerDialog } from '@/features/assets/AssetPickerDialog';
+import { ScenarioQuick } from '@/features/scenario/ScenarioQuick';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { Badge } from '@/ui/Badge';
@@ -344,6 +345,7 @@ export function ScenesPanel() {
 
   return (
     <div className="flex flex-col gap-4 p-4">
+      <ScenarioQuick />
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="primary"

@@ -222,3 +222,38 @@
 body:has([role="toolbar"][aria-label="Barre rapide"]) [data-sonner-toaster][data-y-position="bottom"] {
   --offset-bottom: 76px !important;
 }
+
+/* ---------- Scenario (React Flow) ---------- */
+.react-flow__controls {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-night-600);
+  background: var(--color-night-900);
+}
+.react-flow__controls-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--color-vellum-300);
+  border-bottom: 1px solid var(--color-night-700);
+}
+.react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+.react-flow__controls-button:hover {
+  color: var(--color-wax-300);
+  background: var(--color-night-800);
+}
+.react-flow__controls-button svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--color-wax-300) !important;
+  stroke-width: 2.4 !important;
+}
+.react-flow__edge-interaction {
+  cursor: pointer;
+}

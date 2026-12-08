@@ -11,6 +11,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -24,7 +25,9 @@ import {
 } from 'firebase/firestore';
 import { purgeLibrary } from '@/features/assets/api';
 import type { SessionUser } from '@/features/auth/store';
+import { purgeItems } from '@/features/items/api';
 import { purgeJournal } from '@/features/journal/api';
+import { purgeScenario } from '@/features/scenario/api';
 import { purgeTable } from '@/features/table/api';
 import { writeRealtimeKey } from '@/features/table/realtime';
 import { purgeTools } from '@/features/tools/api';
@@ -175,12 +178,29 @@ export async function endSession(cid: string): Promise<void> {
 }
 
 /** Supprime la campagne, ses fichiers et ses sous-collections connues. */
+/** Fiches (et leurs notes privees), systeme de regles, combat. */
+async function purgeCollections(cid: string): Promise<void> {
+  const actors = await getDocs(collection(db, 'campaigns', cid, 'actors'));
+  for (const a of actors.docs) {
+    const priv = await getDocs(collection(a.ref, 'private'));
+    for (const p of priv.docs) await deleteDoc(p.ref);
+    await deleteDoc(a.ref);
+  }
+  for (const name of ['system', 'combat']) {
+    const snap = await getDocs(collection(db, 'campaigns', cid, name));
+    for (const d of snap.docs) await deleteDoc(d.ref);
+  }
+}
+
 export async function deleteCampaign(cid: string): Promise<void> {
   // La bibliotheque d'abord : il faut encore etre MJ (membre) pour la purger.
   await purgeLibrary(cid);
   await purgeTable(cid);
   await purgeJournal(cid);
   await purgeTools(cid);
+  await purgeScenario(cid);
+  await purgeItems(cid);
+  await purgeCollections(cid);
   const [members, invites] = await Promise.all([
     getDocs(membersCol(cid)),
     getDocs(collection(db, 'campaigns', cid, 'invites')),

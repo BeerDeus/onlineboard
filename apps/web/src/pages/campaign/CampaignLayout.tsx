@@ -116,6 +116,7 @@ export function CampaignHub() {
             { to: base, label: 'Aperçu', end: true },
             { to: `${base}/characters`, label: 'Personnages' },
             { to: `${base}/journal`, label: 'Journal' },
+            { to: `${base}/scenario`, label: 'Scénario', hidden: !isGM },
             { to: `${base}/items`, label: 'Objets', hidden: !isGM },
             { to: `${base}/tables`, label: 'Tables & paquets', hidden: !isGM },
             { to: `${base}/rules`, label: 'Règles', hidden: !isGM },

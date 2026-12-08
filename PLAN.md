@@ -368,6 +368,12 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Invitations | Le lien fait **rejoindre la campagne**, pas la partie : salle d'attente jusqu'au lancement manuel par le MJ, avec date/heure planifiée et compte à rebours |
 | Bibliothèque | Visible du MJ seulement ; fichiers lisibles par les membres quand ils sont utilisés en jeu |
 | Design | Identité « table de cartographe » (§8.4), pas de look générique |
+| Combat | Les combattants cachés sont listés côté joueurs sans nom ni jeton (« ??? ») ; les effets sont décomptés à la fin du tour de leur porteur |
+| Plateau | Rendu Pixi **à la demande** (scène modifiée, vidéo, ou 4 i/s au repos) : le rendu continu saturait le fil principal et bloquait la persistance Firestore (IndexedDB) |
+| Paquets de cartes | Pas d'ordre de pioche stocké : le client tire au hasard parmi les cartes restantes, dans une transaction ; les règles vérifient que les cartes ajoutées à une main sortent de la pioche (sans triche possible sur *quelles* cartes restent, mais l'ordre n'est pas secret) |
+| Macros | Personnelles (propriétaire), lisibles par le MJ pour pouvoir purger la campagne |
+| Scénario | Graphe réservé au MJ (une collection `scenario/{nodeId}`, liens dans le nœud source) ; « Lancer » n'utilise que des écritures déjà autorisées (scène active, lecteurs du journal, chat) |
+| Suppression de campagne | Purge côté client de toutes les sous-collections (bibliothèque, table, journal, outils, scénario, objets, fiches, système, combat) avant le document |
 
 ## 11. Roadmap
 
@@ -415,13 +421,13 @@ Chaque phase = livrable déployé en prod, utilisable.
 - ✅ *Vérifié* : scénario MJ + joueur (règles → création → fiche → table) sans erreur console ; scripts dans `tests/e2e/`
 - ⚠️ La conformité d'une fiche aux règles est contrôlée côté application (les règles Firestore ne peuvent pas évaluer les formules)
 
-### Phase 4 — Contenu & narration
-- [ ] Journal riche, handouts, sections révélables, « montrer aux joueurs »
-- [ ] Bestiaire/PNJ, items, inventaires
-- [ ] Tracker de combat
-- [ ] Tables aléatoires, paquets de cartes, macros/hotbar
-- [ ] Graphe scénario + « Lancer cette scène »
-- ✅ *Critère* : un scénario complet préparé et joué de bout en bout sur la plateforme
+### Phase 4 — Contenu & narration ✅
+- [x] Journal riche, handouts, sections révélables, « montrer aux joueurs » — pages MJ et aides de jeu (Markdown, jets `[[1d20+2|Label]]`, liens `@[Page]`, dossiers), sections `:::secret` révélables une à une, lecteurs (table / joueurs choisis), notes de joueurs (perso ou partagées), vitrine plein écran à la table
+- [x] Bestiaire/PNJ, items, inventaires — catalogue d’objets (catégories, jets associés, « donner à » un personnage), sac des personnages (quantités, équipé, poids total, jets), bestiaire = fiches PNJ avec étiquettes, recherche et duplication
+- [x] Tracker de combat — initiative (formule du système ou jet par défaut), ordre, tours et rounds, effets décomptés, combattants cachés, anneau de tour sur le jeton, le joueur fixe son initiative et finit son tour
+- [x] Tables aléatoires, paquets de cartes, macros/hotbar — tables pondérées ou par jet (plages, import texte, tirages imbriqués `[[table:Nom]]`), paquets avec mains privées (piocher, distribuer, jouer, défausser, remélanger), `/table`, `/gt`, `/pioche`, `/me`, barre rapide 1-0 avec macros multi-commandes
+- [x] Graphe scénario + « Lancer cette scène » — atelier `Scénario` (React Flow chargé à la demande) : chapitres / scènes / événements / dénouements, suites conditionnelles, liens à la souris, statuts et progression ; « Lancer » active la carte, révèle les aides de jeu (la première en vitrine), annonce la scène ; fil du scénario dans l'onglet Scènes de la table
+- ✅ *Vérifié* : scripts `tests/e2e/04` → `08` (MJ + joueur, émulateurs) sans erreur console ; règles testées (`firebase/tests/`)
 
 ### Phase 5 — Immersion & automatisation
 - [ ] Murs/portes, vision dynamique, brouillard, éclairage
@@ -445,4 +451,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-**Phase 4 — Contenu & narration** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.
+**Phase 5 — Immersion & automatisation** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.

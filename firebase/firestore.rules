@@ -668,6 +668,26 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt;
       }
 
+      // ---------- scenario : graphe narratif du MJ (invisible des joueurs) ----------
+      match /scenario/{nodeId} {
+        function validNode(d) {
+          return d.keys().hasOnly(['title', 'kind', 'x', 'y', 'links', 'status', 'sceneId', 'journalIds', 'actorIds',
+                                   'notes', 'updatedAt'])
+            && isStr(d.title, 1, 120)
+            && d.kind in ['chapter', 'scene', 'event', 'ending']
+            && d.x is number && d.y is number
+            && d.links is list && d.links.size() <= 12
+            && d.status in ['todo', 'active', 'done', 'skipped']
+            && isStrOrNull(d.sceneId, 40)
+            && d.journalIds is list && d.journalIds.size() <= 20
+            && d.actorIds is list && d.actorIds.size() <= 20
+            && isStr(d.notes, 0, 8000)
+            && isNowTs(d.updatedAt);
+        }
+        allow read, delete: if isGM(cid);
+        allow create, update: if isGM(cid) && validNode(incoming());
+      }
+
       // ---------- journal : pages, aides de jeu, notes de joueurs ----------
       // `content` est toujours la version publiee : les sections secretes non revelees
       // vivent dans private/gm, que seul le MJ lit.

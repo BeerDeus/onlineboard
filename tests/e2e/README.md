@@ -13,6 +13,11 @@ cd apps/web && VITE_USE_EMULATORS=true pnpm exec vite --port 5173 --strictPort
 node tests/e2e/01-campaign.cjs
 node tests/e2e/02-table.cjs
 node tests/e2e/03-characters.cjs
+node tests/e2e/04-journal.cjs    # journal, secrets, vitrine
+node tests/e2e/05-items.cjs      # objets, sac, bestiaire
+node tests/e2e/06-combat.cjs     # tracker de combat
+node tests/e2e/07-tools.cjs      # tables, paquets, macros
+node tests/e2e/08-scenario.cjs   # graphe de scenario, « Lancer cette scene »
 ```
 
 Captures : `$SHOTS_DIR` (par défaut `<tmp>/onlineboard-shots`). Chaque script affiche `Console errors: none` en cas de succès.
