@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useId } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -6,15 +6,15 @@ import { cn } from '@/lib/cn';
 const base =
   'w-full bg-night-950/50 px-3 text-[15px] text-vellum-50 placeholder:text-vellum-400/60 border-0 shadow-[inset_0_-1px_0_var(--color-night-600)] transition-shadow focus:outline-none focus:shadow-[inset_0_-2px_0_var(--color-wax-400)] focus:bg-night-950/80 disabled:opacity-60';
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: ComponentProps<'input'>) {
   return <input className={cn(base, 'h-11', className)} {...rest} />;
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className, ...rest }: ComponentProps<'textarea'>) {
   return <textarea className={cn(base, 'min-h-28 resize-y py-2.5 leading-relaxed', className)} {...rest} />;
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, children, ...rest }: ComponentProps<'select'>) {
   return (
     <select className={cn(base, 'h-11 cursor-pointer [&>option]:bg-night-900', className)} {...rest}>
       {children}

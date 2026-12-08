@@ -24,6 +24,7 @@ import {
 } from 'firebase/firestore';
 import { purgeLibrary } from '@/features/assets/api';
 import type { SessionUser } from '@/features/auth/store';
+import { purgeJournal } from '@/features/journal/api';
 import { purgeTable } from '@/features/table/api';
 import { writeRealtimeKey } from '@/features/table/realtime';
 import { db } from '@/lib/firebase';
@@ -177,6 +178,7 @@ export async function deleteCampaign(cid: string): Promise<void> {
   // La bibliotheque d'abord : il faut encore etre MJ (membre) pour la purger.
   await purgeLibrary(cid);
   await purgeTable(cid);
+  await purgeJournal(cid);
   const [members, invites] = await Promise.all([
     getDocs(membersCol(cid)),
     getDocs(collection(db, 'campaigns', cid, 'invites')),

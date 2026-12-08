@@ -258,9 +258,19 @@ service cloud.firestore {
       match /state/{stateId} {
         function validState(d) {
           return stateId == 'live'
-            && d.keys().hasOnly(['activeSceneId', 'forcedView'])
+            && d.keys().hasOnly(['activeSceneId', 'forcedView', 'showcase'])
             && isStrOrNull(d.get('activeSceneId', null), 40)
-            && validView(d.get('forcedView', null));
+            && validView(d.get('forcedView', null))
+            && validShowcase(d.get('showcase', null));
+        }
+        function validShowcase(v) {
+          return v == null || (v is map
+            && v.keys().hasOnly(['title', 'imageUrl', 'text', 'journalId', 'nonce'])
+            && isStr(v.title, 0, 120)
+            && isStrOrNull(v.imageUrl, 2048)
+            && isStr(v.text, 0, 6000)
+            && isStrOrNull(v.journalId, 40)
+            && v.nonce is number);
         }
         function validView(v) {
           return v == null || (v is map
@@ -457,6 +467,58 @@ service cloud.firestore {
         match /private/{docId} {
           allow read, write: if isGM(cid)
             && (request.resource == null || (incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000)));
+        }
+      }
+
+      // ---------- journal : pages, aides de jeu, notes de joueurs ----------
+      // `content` est toujours la version publiee : les sections secretes non revelees
+      // vivent dans private/gm, que seul le MJ lit.
+      match /journal/{entryId} {
+        function validEntry(d) {
+          return d.keys().hasOnly(['title', 'kind', 'folder', 'imageUrl', 'content', 'readers', 'ownerIds',
+                                   'createdBy', 'createdAt', 'updatedAt'])
+            && isStr(d.title, 1, 120)
+            && d.kind in ['page', 'handout', 'note']
+            && isStr(d.folder, 0, 60)
+            && isStrOrNull(d.imageUrl, 2048)
+            && isStr(d.content, 0, 60000)
+            && d.readers is list && d.readers.size() <= 60
+            && d.ownerIds is list && d.ownerIds.size() <= 20
+            && d.createdBy is string
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        function soloOrShared(r) { return r == [me()] || r == ['*']; }
+        allow get, list: if isGM(cid)
+          || (isMember(cid) && ('*' in resource.data.readers || me() in resource.data.readers));
+        allow create: if validEntry(incoming()) && isNowTs(incoming().createdAt) && incoming().createdBy == me() && (
+          isGM(cid)
+          ||
+          // Note personnelle ou partagee d'un joueur
+          (isMember(cid)
+            && myRole(cid) == 'player'
+            && incoming().kind == 'note'
+            && incoming().ownerIds == [me()]
+            && soloOrShared(incoming().readers))
+        );
+        allow update: if validEntry(incoming())
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && (isGM(cid)
+              || (isMember(cid)
+                  && existing().kind == 'note'
+                  && me() in existing().ownerIds
+                  && changedOnly(['title', 'folder', 'content', 'readers', 'updatedAt'])
+                  && soloOrShared(incoming().readers)));
+        allow delete: if isGM(cid) || (isMember(cid) && existing().kind == 'note' && me() in existing().ownerIds);
+
+        match /private/{docId} {
+          allow read, delete: if isGM(cid);
+          allow create, update: if isGM(cid)
+            && docId == 'gm'
+            && incoming().keys().hasOnly(['source', 'revealed'])
+            && isStr(incoming().source, 0, 100000)
+            && incoming().revealed is list && incoming().revealed.size() <= 100;
         }
       }
 

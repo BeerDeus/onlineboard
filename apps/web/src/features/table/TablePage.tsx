@@ -1,6 +1,7 @@
 import { computeSheet } from '@onlineboard/engine';
 import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
 import {
+  BookOpen,
   ChevronLeft,
   Eye,
   Map as MapIcon,
@@ -45,6 +46,7 @@ import {
 import { BoardCanvas } from './BoardCanvas';
 import { CharactersPanel } from './CharactersPanel';
 import { ChatPanel } from './ChatPanel';
+import { JournalPanel } from './JournalPanel';
 import { PlayersPanel } from './PlayersPanel';
 import {
   announcePresence,
@@ -61,6 +63,7 @@ import {
 } from './realtime';
 import { ScenesPanel } from './ScenesPanel';
 import { SheetWindow } from './SheetWindow';
+import { ShowcaseOverlay } from './ShowcaseOverlay';
 import { type SidebarTab, TableContext, type TableContextValue } from './TableContext';
 import { TokenInspector } from './TokenInspector';
 import { placeAssetToken, type TokenPlacement, TokensPanel } from './TokensPanel';
@@ -400,6 +403,7 @@ function TableRoom() {
   const tabs: Array<[SidebarTab, string, ReactNode, boolean]> = [
     ['chat', 'Chat', <MessageSquare key="c" className="h-4 w-4" />, true],
     ['sheets', 'Fiches', <ScrollText key="f" className="h-4 w-4" />, true],
+    ['journal', 'Journal', <BookOpen key="j" className="h-4 w-4" />, true],
     ['scenes', 'Scènes', <MapIcon key="s" className="h-4 w-4" />, isGM],
     ['tokens', 'Jetons', <Shapes key="t" className="h-4 w-4" />, isGM],
     ['players', 'Joueurs', <Users key="p" className="h-4 w-4" />, true],
@@ -550,6 +554,8 @@ function TableRoom() {
               </div>
             )}
 
+            <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
+
             {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
               <div className="absolute top-3 right-3 bottom-3 flex flex-col">
                 <TokenInspector token={selected} onClose={() => ctx.setSelectedId(null)} />
@@ -582,6 +588,7 @@ function TableRoom() {
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {tab === 'chat' && <ChatPanel />}
                 {tab === 'sheets' && <CharactersPanel actors={actors} system={system} onOpen={openSheet} />}
+                {tab === 'journal' && <JournalPanel />}
                 {tab === 'scenes' && isGM && <ScenesPanel />}
                 {tab === 'tokens' && isGM && (
                   <TokensPanel placement={placement} setPlacement={setPlacement} />

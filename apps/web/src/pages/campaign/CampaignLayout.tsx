@@ -115,6 +115,7 @@ export function CampaignHub() {
           items={[
             { to: base, label: 'Aperçu', end: true },
             { to: `${base}/characters`, label: 'Personnages' },
+            { to: `${base}/journal`, label: 'Journal' },
             { to: `${base}/rules`, label: 'Règles', hidden: !isGM },
             { to: `${base}/library`, label: 'Bibliothèque', hidden: !isGM },
             { to: `${base}/members`, label: 'Membres', meta: String(ctx.members.length).padStart(2, '0') },

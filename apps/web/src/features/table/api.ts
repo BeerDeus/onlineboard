@@ -46,7 +46,15 @@ const withIds = <T>(snap: { docs: Array<{ id: string; data: (o?: object) => unkn
 export function subscribeTableState(cid: string, cb: (s: TableState) => void, onError: OnError): Unsub {
   return onSnapshot(
     stateRef(cid),
-    (snap) => cb((snap.data() as TableState | undefined) ?? { activeSceneId: null, forcedView: null }),
+    (snap) => {
+      const d = (snap.data() ?? {}) as Partial<TableState>;
+      // Champs absents (document cree par un merge partiel) : null plutot qu'undefined
+      cb({
+        activeSceneId: d.activeSceneId ?? null,
+        forcedView: d.forcedView ?? null,
+        showcase: d.showcase ?? null,
+      });
+    },
     onError,
   );
 }

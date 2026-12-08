@@ -5,6 +5,7 @@ import { CharacterPage } from '@/pages/campaign/CharacterPage';
 import { Characters } from '@/pages/campaign/Characters';
 import { CharacterWizard } from '@/pages/campaign/CharacterWizard';
 import { Invites } from '@/pages/campaign/Invites';
+import { Journal } from '@/pages/campaign/Journal';
 import { Library } from '@/pages/campaign/Library';
 import { Members } from '@/pages/campaign/Members';
 import { Overview } from '@/pages/campaign/Overview';
@@ -50,6 +51,8 @@ export const router = createBrowserRouter([
                   { path: 'characters', element: <Characters /> },
                   { path: 'characters/new', element: <CharacterWizard /> },
                   { path: 'characters/:aid', element: <CharacterPage /> },
+                  { path: 'journal', element: <Journal /> },
+                  { path: 'journal/:jid', element: <Journal /> },
                   { path: 'members', element: <Members /> },
                   { path: 'invites', element: <Invites /> },
                   { path: 'settings', element: <Settings /> },

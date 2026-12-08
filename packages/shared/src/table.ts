@@ -1,3 +1,4 @@
+import type { Showcase } from './content';
 import type { TimestampLike } from './models';
 
 // ======================= Scenes =======================
@@ -177,6 +178,8 @@ export interface TableState {
   /** Scene montree aux joueurs. */
   activeSceneId: string | null;
   forcedView: ForcedView | null;
+  /** Document montre en plein ecran aux joueurs. */
+  showcase?: Showcase | null;
 }
 
 /** Cle d'acces aux canaux temps reel (Realtime Database) d'une campagne. */
