@@ -3,6 +3,7 @@ import type {
   Actor,
   Drawing,
   LightDoc,
+  RegionDoc,
   Scene,
   TableState,
   Token,
@@ -67,6 +68,10 @@ export interface TableContextValue {
   setSelectedWall: (id: string | null) => void;
   selectedLight: string | null;
   setSelectedLight: (id: string | null) => void;
+  /** Automatisation (phase 5.3, MJ) */
+  regions: WithId<RegionDoc>[];
+  selectedRegion: string | null;
+  setSelectedRegion: (id: string | null) => void;
 }
 
 export const TableContext = createContext<TableContextValue | null>(null);

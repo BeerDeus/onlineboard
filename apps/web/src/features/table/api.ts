@@ -26,6 +26,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { copyRegions, purgeRegions } from '@/features/automation/api';
 import { copyVision, purgeVision } from '@/features/vision/api';
 import { db } from '@/lib/firebase';
 
@@ -140,6 +141,7 @@ export async function deleteScene(cid: string, sid: string): Promise<void> {
   await deleteAll(tokensCol(cid, sid));
   await deleteAll(drawingsCol(cid, sid));
   await purgeVision(cid, sid);
+  await purgeRegions(cid, sid);
   await deleteDoc(sceneRef(cid, sid));
 }
 
@@ -166,6 +168,7 @@ export async function duplicateScene(cid: string, scene: WithId<Scene>): Promise
     await batch.commit();
   }
   await copyVision(cid, scene.id, ref.id);
+  await copyRegions(cid, scene.id, ref.id);
   return ref.id;
 }
 

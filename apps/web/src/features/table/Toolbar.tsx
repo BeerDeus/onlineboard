@@ -8,6 +8,7 @@ import {
   PenLine,
   Radio,
   Ruler,
+  SquareDashed,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -73,6 +74,7 @@ export function Toolbar() {
     tools.push(
       ['walls', 'Murs & portes', 'W', <BrickWall key="w" className="h-[18px] w-[18px]" />, true],
       ['lights', 'Lumières', 'L', <Lightbulb key="l" className="h-[18px] w-[18px]" />, true],
+      ['regions', 'Régions & pièges', 'R', <SquareDashed key="r" className="h-[18px] w-[18px]" />, true],
     );
   }
   const mine = drawings.filter((d) => d.authorId === uid);

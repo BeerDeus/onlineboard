@@ -3,6 +3,7 @@ import type { DeckCard, DeckDoc, Hand, WithId } from '@onlineboard/shared';
 import { ChevronDown, Dices, Gift, Hand as HandIcon, Layers, Send, Table2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { AutomationQuick } from '@/features/automation/AutomationQuick';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { discardFromHand, drawToHand, sendCard, sendDraw, subscribeHands } from '@/features/tools/api';
 import { drawFromTable } from '@/features/tools/commands';
@@ -74,6 +75,7 @@ export function ToolsPanel() {
           </div>
         )}
       </section>
+      {isGM && <AutomationQuick />}
     </div>
   );
 }

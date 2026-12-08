@@ -4,8 +4,8 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 **Lire aussi `PLAN.md`** : feuille de route (§11), décisions (§10), identité visuelle (§8.4).
 
 ## État
-- Phases 0 → 4 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Prochaine : **Phase 5**, puis 6, 7.
+- Phases 0 → 5 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
+- Prochaine : **Phase 6** (3D), puis 7.
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -32,6 +32,9 @@ apps/web/src
     combat/       tracker (etat combat/current)
     tools/        tables aleatoires, paquets/mains, macros, commandes du chat (runCommand)
     scenario/     graphe (api.ts, ScenarioQuick a la table) ; page dans pages/campaign/Scenario.tsx (React Flow, lazy)
+    vision/       murs/portes/lumieres (WallLayer, VisionLayer dans board/), VisionEditor
+    audio/        playlists + canaux `sound/{chid}` ; SoundPlayer (<audio>, heure serveur RTDB), SoundProvider, AudioPanel, SoundControl
+    automation/   regions, declencheurs, scripts : AutomationRunner (leader Web Locks, cote MJ), sandbox.ts (QuickJS), RegionEditor, TriggerEditor ; page pages/campaign/Automation.tsx
   pages/campaign/ pages du hub (rail numéroté)
   ui/             design system
 packages/engine   logique pure testée : dés, grille, système de règles, modèles
@@ -65,6 +68,12 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - React Flow v13 : `onNodesChange` reçoit un `NodeChangeset` (`changes.applyTo(nodes)`), `fitView` attend un padding en `'56px'` (un nombre n'a pas l'effet d'une fraction), et une poignée sous un `clip-path` n'est pas cliquable.
 - Abonnements partagés : `useSubscription(key, fn, { remember: true })` garde la dernière valeur entre montages (chat qui a besoin des tables).
 - Tests de règles lancés contre les émulateurs de dev (`FIRESTORE_EMULATOR_HOST=… pnpm exec vitest run --root firebase/tests`) : 3 tests Storage échouent (projet différent), normal ; ils passent via `pnpm test:rules` en CI.
+- Minuteurs dans des classes créées par `useMemo`/`useRef` : StrictMode monte/démonte deux fois. Exposer `start()`/`stop()` idempotents appelés dans l'effet (voir `SoundPlayer`).
+- Sélecteurs Playwright `getByRole('button', { name: 'X' })` = sous-chaîne : un nouveau bouton peut casser d'anciens scénarios (ex. « Réglages du son » → renommé « Mon volume »). Utiliser `{ exact: true }`.
+- Chromium headless autorise toujours l'autoplay : 10-audio simule un blocage via un script d'init (stub `HTMLMediaElement.play` jusqu'à un geste) ; un onglet en arrière-plan diffère `play()` → `bringToFront()`.
+- Le plateau recadre la caméra à l'ouverture : attendre ~1 s avant de cliquer une porte/jeton par coordonnées (11-automation réessaie).
+- Automatisation : rien ne se déclenche sans un onglet MJ ouvert sur la table ; un seul onglet exécute (verrou). Les déplacements faits par l'automatisation sont ignorés par la détection de régions (anti-boucle).
+- QuickJS (`quickjs-emscripten`) est importé dynamiquement : ne pas l'importer statiquement depuis un module de la table.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
 ## Déploiement (automatique sur push)

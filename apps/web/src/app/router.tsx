@@ -98,6 +98,20 @@ export const router = createBrowserRouter([
                     },
                     hydrateFallbackElement: <FullPageSpinner />,
                   },
+                  {
+                    path: 'automation',
+                    lazy: async () => {
+                      const { Automation } = await import('@/pages/campaign/Automation');
+                      return {
+                        element: (
+                          <GMOnly>
+                            <Automation />
+                          </GMOnly>
+                        ),
+                      };
+                    },
+                    hydrateFallbackElement: <FullPageSpinner />,
+                  },
                   { path: 'journal', element: <Journal /> },
                   { path: 'journal/:jid', element: <Journal /> },
                   { path: 'members', element: <Members /> },

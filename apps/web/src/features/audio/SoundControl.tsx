@@ -50,7 +50,7 @@ export function SoundControl() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label="Réglages du son"
+        aria-label="Mon volume"
         aria-expanded={open}
         className={cn(
           'relative p-1.5 hover:text-vellum-50',

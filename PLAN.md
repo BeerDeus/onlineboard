@@ -363,6 +363,11 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Déploiement Firebase | Workflow `firebase.yml` avec le compte `firebase-adminsdk-fbsvc` (rôles Firebase Admin + Service Usage Admin) |
 | « Cartes » | Cartes du monde / tuiles / plans créés par le MJ (pas des cartes à jouer) |
 | Priorité | 2D solide d'abord, architecture prête pour la 3D |
+| Automatisation | Exécutée dans le navigateur du MJ (un seul onglet élu par verrou Web Locks) : pas de Cloud Functions ; sans MJ connecté, rien ne se déclenche |
+| Régions | Réservées au MJ (lecture et écriture) ; la téléportation reste dans la même scène |
+| Scripts | QuickJS (WASM) chargé à la demande ; le script émet des commandes appliquées ensuite par l’hôte ; limites 1 s, 16 Mo, 60 actions, 20 000 caractères |
+| Vision | Brouillard d’exploration mémorisé localement par client ; blocage des murs appliqué côté client (les règles ne vérifient pas les trajectoires) ; portes secrètes lisibles dans les données brutes (fuite mineure acceptée) |
+| Audio | `<audio>` HTML (pas de Web Audio, donc pas de CORS) calé sur l’heure serveur RTDB ; le client du MJ fait avancer les playlists ; volume local par appareil |
 | Règles | Style donjons & dragons mais entièrement paramétrable par le MJ |
 | Joueurs | Nombre max défini par le MJ à la création, modifiable ; campagnes illimitées par MJ |
 | Invitations | Le lien fait **rejoindre la campagne**, pas la partie : salle d'attente jusqu'au lancement manuel par le MJ, avec date/heure planifiée et compte à rebours |
@@ -429,12 +434,12 @@ Chaque phase = livrable déployé en prod, utilisable.
 - [x] Graphe scénario + « Lancer cette scène » — atelier `Scénario` (React Flow chargé à la demande) : chapitres / scènes / événements / dénouements, suites conditionnelles, liens à la souris, statuts et progression ; « Lancer » active la carte, révèle les aides de jeu (la première en vitrine), annonce la scène ; fil du scénario dans l'onglet Scènes de la table
 - ✅ *Vérifié* : scripts `tests/e2e/04` → `08` (MJ + joueur, émulateurs) sans erreur console ; règles testées (`firebase/tests/`)
 
-### Phase 5 — Immersion & automatisation
+### Phase 5 — Immersion & automatisation ✅
 - [x] Murs/portes, vision dynamique, brouillard, éclairage
 - [x] Audio synchronisé — playlists (boucle, enchaînée, aléatoire, effets), canaux calés sur l’heure serveur, fondus, volume local par appareil, « Activer le son »
-- [ ] Déclencheurs visuels N2 (régions, événements)
-- [ ] Scripts N3 (sandbox QuickJS) + API documentée
-- ✅ *Critère* : donjon avec exploration à vision limitée et pièges automatisés
+- [x] Déclencheurs visuels N2 (régions, événements) — outil « Régions & pièges » (R), éditeur « Quand / Si / Alors » (8 événements, conditions qui / une fois / chance, 12 types d’actions), bouton « Piège » prêt à l’emploi, déclenchement manuel depuis la table
+- [x] Scripts N3 (sandbox QuickJS) + API documentée — atelier `Automatisation` (éditeur, test à blanc, référence), API `ob` dans `docs/SCRIPTING.md`, limites 1 s / 16 Mo / 60 actions
+- ✅ *Critère* : donjon avec exploration à vision limitée et pièges automatisés — *vérifié* : `tests/e2e/09` → `11` (MJ + joueur, émulateurs)
 
 ### Phase 6 — 3D
 - [ ] Viewer de modèles dans la bibliothèque (GLB/glTF/OBJ/FBX/STL), vignettes auto
@@ -451,4 +456,4 @@ Chaque phase = livrable déployé en prod, utilisable.
 ---
 
 ## 12. Prochaine étape
-**Phase 5 — Immersion & automatisation** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.
+**Phase 6 — 3D** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.

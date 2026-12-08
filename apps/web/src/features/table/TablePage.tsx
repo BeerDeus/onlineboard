@@ -1,5 +1,14 @@
 import { type CombatState, computeSheet, currentId, EMPTY_COMBAT, type WallKind } from '@onlineboard/engine';
-import type { Drawing, LightDoc, Scene, TableState, Token, WallDoc, WithId } from '@onlineboard/shared';
+import type {
+  Drawing,
+  LightDoc,
+  RegionDoc,
+  Scene,
+  TableState,
+  Token,
+  WallDoc,
+  WithId,
+} from '@onlineboard/shared';
 import {
   BookOpen,
   ChevronLeft,
@@ -24,6 +33,9 @@ import type { BoardCallbacks, BoardEngine, RemoteCursor, Tool } from '@/board/Bo
 import { AudioPanel } from '@/features/audio/AudioPanel';
 import { SoundProvider } from '@/features/audio/SoundContext';
 import { SoundControl } from '@/features/audio/SoundControl';
+import { AutomationProvider } from '@/features/automation/AutomationRunner';
+import { addRegion, subscribeRegions } from '@/features/automation/api';
+import { RegionEditor } from '@/features/automation/RegionEditor';
 import { endSession, startSession } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { useActors } from '@/features/characters/hooks';
@@ -93,6 +105,7 @@ import { ToolsPanel } from './ToolsPanel';
 const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
 const NO_WALLS: WithId<WallDoc>[] = [];
 const NO_LIGHTS: WithId<LightDoc>[] = [];
+const NO_REGIONS: WithId<RegionDoc>[] = [];
 
 /** Point d'entree : salle d'attente pour les joueurs tant que la partie n'est pas lancee. */
 export function TablePage() {
@@ -168,6 +181,11 @@ function TableRoom() {
     (ok, ko) => subscribeLights(cid, sceneId!, ok, ko),
   );
   const lights = lightSub.data ?? NO_LIGHTS;
+  const regionSub = useSubscription<WithId<RegionDoc>[]>(
+    isGM && sceneId ? `regions:${cid}:${sceneId}` : null,
+    (ok, ko) => subscribeRegions(cid, sceneId!, ok, ko),
+  );
+  const regions = regionSub.data ?? NO_REGIONS;
 
   // ---------- Fiches (phase 3) ----------
   const systemSub = useSystem(cid);
@@ -218,6 +236,7 @@ function TableRoom() {
   const [wallKind, setWallKind] = useState<WallKind>('wall');
   const [selectedWall, setSelectedWall] = useState<string | null>(null);
   const [selectedLight, setSelectedLight] = useState<string | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
 
   // ---------- Temps reel ----------
   const [realtimeReady, setRealtimeReady] = useState(false);
@@ -270,6 +289,7 @@ function TableRoom() {
   useEffect(() => engine?.setWalls(wallSub.data ?? null), [engine, wallSub.data]);
   useEffect(() => engine?.setLights(lights), [engine, lights]);
   useEffect(() => engine?.setWallKind(wallKind), [engine, wallKind]);
+  useEffect(() => engine?.setRegions(regions), [engine, regions]);
   // Remise a zero de l'exploration demandee par le MJ pendant la partie
   const resetAt = scene?.vision?.resetAt ?? 0;
   const lastReset = useRef<number | null>(null);
@@ -280,6 +300,7 @@ function TableRoom() {
   useEffect(() => {
     if (tool !== 'walls') setSelectedWall(null);
     if (tool !== 'lights') setSelectedLight(null);
+    if (tool !== 'regions') setSelectedRegion(null);
   }, [tool]);
   const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   useEffect(() => {
@@ -356,6 +377,16 @@ function TableRoom() {
       if (sceneId) updateLight(cid, sceneId, id, { x, y }).catch((e) => toast.error(errorMessage(e)));
     },
     onMoveBlocked: () => toast.message('Un mur barre le passage.'),
+    onRegionAdd: (points) => {
+      if (!sceneId) return;
+      addRegion(cid, sceneId, `Région ${regions.length + 1}`, points)
+        .then((id) => {
+          setSelectedRegion(id);
+          engine?.selectRegion(id);
+        })
+        .catch((e) => toast.error(errorMessage(e)));
+    },
+    onRegionSelect: setSelectedRegion,
     onDrawEnd: (points) => {
       if (!sceneId || !scene) return;
       addDrawing(cid, sceneId, uid, points, drawColor, Math.max(2, scene.grid.size * 0.05)).catch((e) =>
@@ -414,10 +445,11 @@ function TableRoom() {
         p: 'ping',
         w: 'walls',
         l: 'lights',
+        r: 'regions',
       };
       if (map[k] && scene) {
         if (k === 'd' && !isGM && !scene.playersCanDraw) return;
-        if ((k === 'w' || k === 'l') && !isGM) return;
+        if ((k === 'w' || k === 'l' || k === 'r') && !isGM) return;
         setTool(map[k]);
         return;
       }
@@ -514,6 +546,12 @@ function TableRoom() {
       setSelectedWall(id);
       engine?.selectWall(id);
     },
+    regions,
+    selectedRegion,
+    setSelectedRegion: (id) => {
+      setSelectedRegion(id);
+      engine?.selectRegion(id);
+    },
     selectedLight,
     setSelectedLight: (id) => {
       setSelectedLight(id);
@@ -543,232 +581,239 @@ function TableRoom() {
   return (
     <TableContext.Provider value={ctx}>
       <SoundProvider cid={cid} isGM={isGM}>
-        <div className="fixed inset-0 flex flex-col bg-night-950">
-          {/* Barre superieure */}
-          <header className="relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-night-700 bg-night-900/95 px-3">
-            <Link
-              to={`/app/c/${cid}`}
-              className="flex items-center gap-2 text-vellum-300 hover:text-vellum-50"
-              title="Retour à la campagne"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <LogoMark className="h-6 w-6" />
-            </Link>
-            <div className="min-w-0">
-              <p className="truncate font-display text-[15px] leading-tight text-vellum-50">
-                {campaign.name}
-              </p>
-              <p className="truncate font-mono text-[10px] text-vellum-400">
-                {campaign.status === 'live'
-                  ? campaign.session.title || 'Partie en cours'
-                  : 'Préparation — invisible des joueurs'}
-              </p>
-            </div>
-            <div className="mx-auto hidden min-w-0 items-center gap-2 md:flex">
-              {scene && (
-                <span className="truncate font-display text-sm text-vellum-200 italic">{scene.name}</span>
-              )}
-              {isGM && scene && sceneId !== state.activeSceneId && (
-                <>
-                  <Badge tone="lapis">Aperçu MJ{activeName ? ` · joueurs sur « ${activeName} »` : ''}</Badge>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    icon={<Eye className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      setActiveScene(cid, scene.id)
-                        .then(() => toast.success(`Les joueurs voient « ${scene.name} ».`))
-                        .catch((e) => toast.error(errorMessage(e)))
-                    }
-                  >
-                    Montrer aux joueurs
-                  </Button>
-                </>
-              )}
-            </div>
-            <div className="ml-auto flex items-center gap-3">
-              <SoundControl />
-              <div className="hidden -space-x-1.5 sm:flex" title="Présents">
-                {online.map((p) => (
-                  <Avatar
-                    key={p.uid}
-                    name={p.name}
-                    src={nameOf.get(p.uid)?.photoURL}
-                    color={p.color}
-                    size={26}
-                  />
-                ))}
-              </div>
-              {isGM &&
-                (campaign.status === 'live' ? (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    icon={<Square className="h-3.5 w-3.5" />}
-                    onClick={() => setEnding(true)}
-                  >
-                    Terminer
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon={<Play className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      startSession(cid, campaign.session)
-                        .then(() => toast.success('La partie est lancée ! Les joueurs entrent à la table.'))
-                        .catch((e) => toast.error(errorMessage(e)))
-                    }
-                  >
-                    Lancer la partie
-                  </Button>
-                ))}
-              <button
-                type="button"
-                onClick={() => setSidebarOpen((o) => !o)}
-                className="p-1.5 text-vellum-300 hover:text-vellum-50"
-                aria-label={sidebarOpen ? 'Masquer le panneau' : 'Afficher le panneau'}
+        <AutomationProvider>
+          <div className="fixed inset-0 flex flex-col bg-night-950">
+            {/* Barre superieure */}
+            <header className="relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-night-700 bg-night-900/95 px-3">
+              <Link
+                to={`/app/c/${cid}`}
+                className="flex items-center gap-2 text-vellum-300 hover:text-vellum-50"
+                title="Retour à la campagne"
               >
-                {sidebarOpen ? (
-                  <PanelRightClose className="h-5 w-5" />
-                ) : (
-                  <PanelRightOpen className="h-5 w-5" />
+                <ChevronLeft className="h-4 w-4" />
+                <LogoMark className="h-6 w-6" />
+              </Link>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[15px] leading-tight text-vellum-50">
+                  {campaign.name}
+                </p>
+                <p className="truncate font-mono text-[10px] text-vellum-400">
+                  {campaign.status === 'live'
+                    ? campaign.session.title || 'Partie en cours'
+                    : 'Préparation — invisible des joueurs'}
+                </p>
+              </div>
+              <div className="mx-auto hidden min-w-0 items-center gap-2 md:flex">
+                {scene && (
+                  <span className="truncate font-display text-sm text-vellum-200 italic">{scene.name}</span>
                 )}
-              </button>
-            </div>
-          </header>
-
-          <div className="relative flex min-h-0 flex-1">
-            <Toolbar />
-            <div className="relative min-w-0 flex-1 overflow-hidden">
-              <BoardCanvas
-                callbacks={callbacks}
-                onEngine={setEngine}
-                onDropAsset={isGM ? onDropAsset : undefined}
-                onDropActor={isGM ? onDropActor : undefined}
-              />
-
-              {system &&
-                openSheets.map((id, i) => {
-                  const a = actorsById.get(id);
-                  if (!a) return null;
-                  return (
-                    <SheetWindow
-                      key={id}
-                      actor={a}
-                      system={system}
-                      index={i}
-                      z={40 + i}
-                      onFocus={() => openSheet(id)}
-                      onClose={() => setOpenSheets((list) => list.filter((x) => x !== id))}
+                {isGM && scene && sceneId !== state.activeSceneId && (
+                  <>
+                    <Badge tone="lapis">
+                      Aperçu MJ{activeName ? ` · joueurs sur « ${activeName} »` : ''}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      icon={<Eye className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        setActiveScene(cid, scene.id)
+                          .then(() => toast.success(`Les joueurs voient « ${scene.name} ».`))
+                          .catch((e) => toast.error(errorMessage(e)))
+                      }
+                    >
+                      Montrer aux joueurs
+                    </Button>
+                  </>
+                )}
+              </div>
+              <div className="ml-auto flex items-center gap-3">
+                <SoundControl />
+                <div className="hidden -space-x-1.5 sm:flex" title="Présents">
+                  {online.map((p) => (
+                    <Avatar
+                      key={p.uid}
+                      name={p.name}
+                      src={nameOf.get(p.uid)?.photoURL}
+                      color={p.color}
+                      size={26}
                     />
-                  );
-                })}
+                  ))}
+                </div>
+                {isGM &&
+                  (campaign.status === 'live' ? (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      icon={<Square className="h-3.5 w-3.5" />}
+                      onClick={() => setEnding(true)}
+                    >
+                      Terminer
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<Play className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        startSession(cid, campaign.session)
+                          .then(() => toast.success('La partie est lancée ! Les joueurs entrent à la table.'))
+                          .catch((e) => toast.error(errorMessage(e)))
+                      }
+                    >
+                      Lancer la partie
+                    </Button>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen((o) => !o)}
+                  className="p-1.5 text-vellum-300 hover:text-vellum-50"
+                  aria-label={sidebarOpen ? 'Masquer le panneau' : 'Afficher le panneau'}
+                >
+                  {sidebarOpen ? (
+                    <PanelRightClose className="h-5 w-5" />
+                  ) : (
+                    <PanelRightOpen className="h-5 w-5" />
+                  )}
+                </button>
+              </div>
+            </header>
 
-              {!scene && engine && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                  <div className="panel panel-ornate pointer-events-auto flex max-w-md flex-col items-center gap-3 p-8 text-center [--cut:22px]">
-                    <p className="label-mono text-wax-400">{isGM ? 'Aucune scène' : 'Patience…'}</p>
-                    <h2 className="text-3xl text-vellum-50">
-                      {isGM ? 'Déroule ta première carte' : 'Le MJ prépare la scène'}
-                    </h2>
-                    <p className="text-sm text-vellum-400">
-                      {isGM
-                        ? 'Crée une scène depuis une image de ta bibliothèque, puis ajuste la grille.'
-                        : 'La carte apparaîtra dès que le MJ la montrera.'}
-                    </p>
-                    {isGM && (
-                      <Button
-                        variant="primary"
-                        icon={<MapIcon className="h-4 w-4" />}
-                        onClick={() => {
-                          setTab('scenes');
-                          setSidebarOpen(true);
-                        }}
-                      >
-                        Créer une scène
-                      </Button>
-                    )}
+            <div className="relative flex min-h-0 flex-1">
+              <Toolbar />
+              <div className="relative min-w-0 flex-1 overflow-hidden">
+                <BoardCanvas
+                  callbacks={callbacks}
+                  onEngine={setEngine}
+                  onDropAsset={isGM ? onDropAsset : undefined}
+                  onDropActor={isGM ? onDropActor : undefined}
+                />
+
+                {system &&
+                  openSheets.map((id, i) => {
+                    const a = actorsById.get(id);
+                    if (!a) return null;
+                    return (
+                      <SheetWindow
+                        key={id}
+                        actor={a}
+                        system={system}
+                        index={i}
+                        z={40 + i}
+                        onFocus={() => openSheet(id)}
+                        onClose={() => setOpenSheets((list) => list.filter((x) => x !== id))}
+                      />
+                    );
+                  })}
+
+                {!scene && engine && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                    <div className="panel panel-ornate pointer-events-auto flex max-w-md flex-col items-center gap-3 p-8 text-center [--cut:22px]">
+                      <p className="label-mono text-wax-400">{isGM ? 'Aucune scène' : 'Patience…'}</p>
+                      <h2 className="text-3xl text-vellum-50">
+                        {isGM ? 'Déroule ta première carte' : 'Le MJ prépare la scène'}
+                      </h2>
+                      <p className="text-sm text-vellum-400">
+                        {isGM
+                          ? 'Crée une scène depuis une image de ta bibliothèque, puis ajuste la grille.'
+                          : 'La carte apparaîtra dès que le MJ la montrera.'}
+                      </p>
+                      {isGM && (
+                        <Button
+                          variant="primary"
+                          icon={<MapIcon className="h-4 w-4" />}
+                          onClick={() => {
+                            setTab('scenes');
+                            setSidebarOpen(true);
+                          }}
+                        >
+                          Créer une scène
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {scene && <Hotbar />}
-              {isGM && scene && <VisionEditor />}
-              {blind && (
-                <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2">
-                  <p className="cut-sm border-l-2 border-ochre-400 bg-night-900/90 px-4 py-2 text-sm text-vellum-200">
-                    Brouillard : aucun de tes jetons ne voit ici. Attends que le MJ t’en confie un.
-                  </p>
-                </div>
-              )}
+                {scene && <Hotbar />}
+                {isGM && scene && <VisionEditor />}
+                {isGM && scene && <RegionEditor />}
+                {blind && (
+                  <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2">
+                    <p className="cut-sm border-l-2 border-ochre-400 bg-night-900/90 px-4 py-2 text-sm text-vellum-200">
+                      Brouillard : aucun de tes jetons ne voit ici. Attends que le MJ t’en confie un.
+                    </p>
+                  </div>
+                )}
 
-              <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
+                <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
 
-              {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
-                <div className="absolute top-3 right-3 bottom-3 flex flex-col">
-                  <TokenInspector token={selected} onClose={() => ctx.setSelectedId(null)} />
-                </div>
+                {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
+                  <div className="absolute top-3 right-3 bottom-3 flex flex-col">
+                    <TokenInspector token={selected} onClose={() => ctx.setSelectedId(null)} />
+                  </div>
+                )}
+              </div>
+
+              {sidebarOpen && (
+                <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(22rem,100vw)] flex-col border-l border-night-700 bg-night-900 md:static md:z-auto">
+                  <nav className="flex shrink-0 border-b border-night-700">
+                    {tabs
+                      .filter(([, , , show]) => show)
+                      .map(([key, label, icon]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setTab(key)}
+                          aria-label={label}
+                          title={label}
+                          className={cn(
+                            'flex items-center justify-center gap-1.5 px-2 py-3 text-xs transition-colors',
+                            tab === key
+                              ? 'flex-[2] text-vellum-50 shadow-[inset_0_-2px_0_var(--color-wax-400)]'
+                              : 'flex-1 text-vellum-400 hover:text-vellum-100',
+                          )}
+                        >
+                          {icon}
+                          {tab === key && <span className="truncate">{label}</span>}
+                        </button>
+                      ))}
+                  </nav>
+                  <div className="min-h-0 flex-1 overflow-y-auto">
+                    {tab === 'chat' && <ChatPanel />}
+                    {tab === 'sheets' && (
+                      <CharactersPanel actors={actors} system={system} onOpen={openSheet} />
+                    )}
+                    {tab === 'journal' && <JournalPanel />}
+                    {tab === 'combat' && <CombatPanel />}
+                    {tab === 'tools' && <ToolsPanel />}
+                    {tab === 'scenes' && isGM && <ScenesPanel />}
+                    {tab === 'tokens' && isGM && (
+                      <TokensPanel placement={placement} setPlacement={setPlacement} />
+                    )}
+                    {tab === 'audio' && isGM && <AudioPanel />}
+                    {tab === 'players' && <PlayersPanel />}
+                  </div>
+                </aside>
               )}
             </div>
-
-            {sidebarOpen && (
-              <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(22rem,100vw)] flex-col border-l border-night-700 bg-night-900 md:static md:z-auto">
-                <nav className="flex shrink-0 border-b border-night-700">
-                  {tabs
-                    .filter(([, , , show]) => show)
-                    .map(([key, label, icon]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setTab(key)}
-                        aria-label={label}
-                        title={label}
-                        className={cn(
-                          'flex items-center justify-center gap-1.5 px-2 py-3 text-xs transition-colors',
-                          tab === key
-                            ? 'flex-[2] text-vellum-50 shadow-[inset_0_-2px_0_var(--color-wax-400)]'
-                            : 'flex-1 text-vellum-400 hover:text-vellum-100',
-                        )}
-                      >
-                        {icon}
-                        {tab === key && <span className="truncate">{label}</span>}
-                      </button>
-                    ))}
-                </nav>
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {tab === 'chat' && <ChatPanel />}
-                  {tab === 'sheets' && <CharactersPanel actors={actors} system={system} onOpen={openSheet} />}
-                  {tab === 'journal' && <JournalPanel />}
-                  {tab === 'combat' && <CombatPanel />}
-                  {tab === 'tools' && <ToolsPanel />}
-                  {tab === 'scenes' && isGM && <ScenesPanel />}
-                  {tab === 'tokens' && isGM && (
-                    <TokensPanel placement={placement} setPlacement={setPlacement} />
-                  )}
-                  {tab === 'audio' && isGM && <AudioPanel />}
-                  {tab === 'players' && <PlayersPanel />}
-                </div>
-              </aside>
-            )}
           </div>
-        </div>
-        <ConfirmDialog
-          open={ending}
-          onOpenChange={setEnding}
-          title="Terminer la session ?"
-          description="Les joueurs retournent en salle d’attente jusqu’au prochain lancement."
-          confirmLabel="Terminer la session"
-          danger
-          onConfirm={async () => {
-            try {
-              await endSession(cid);
-              toast.success('Session terminée.');
-            } catch (e) {
-              toast.error(errorMessage(e));
-            }
-          }}
-        />
+          <ConfirmDialog
+            open={ending}
+            onOpenChange={setEnding}
+            title="Terminer la session ?"
+            description="Les joueurs retournent en salle d’attente jusqu’au prochain lancement."
+            confirmLabel="Terminer la session"
+            danger
+            onConfirm={async () => {
+              try {
+                await endSession(cid);
+                toast.success('Session terminée.');
+              } catch (e) {
+                toast.error(errorMessage(e));
+              }
+            }}
+          />
+        </AutomationProvider>
       </SoundProvider>
     </TableContext.Provider>
   );

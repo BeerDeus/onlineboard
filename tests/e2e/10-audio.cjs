@@ -60,7 +60,7 @@ run(async ({ mk }) => {
   await gm.getByRole('button', { name: 'Lancer la partie' }).click();
   await gm.getByText('La partie est lancée').waitFor();
   await pl.goto(`${BASE}/play/${cid}`);
-  await pl.getByRole('button', { name: 'Réglages du son' }).waitFor({ timeout: 20000 });
+  await pl.getByRole('button', { name: 'Mon volume' }).waitFor({ timeout: 20000 });
 
   // ---- Playlists du MJ
   await gm.getByRole('button', { name: 'Audio' }).click();
@@ -105,7 +105,7 @@ run(async ({ mk }) => {
   await shot(gm, '102-gm-now-playing');
 
   // ---- Volume local du joueur (sans effet sur le MJ)
-  await pl.getByRole('button', { name: 'Réglages du son' }).click();
+  await pl.getByRole('button', { name: 'Mon volume' }).click();
   await pl.getByRole('checkbox', { name: 'Couper le son' }).check();
   await until(pl, () => window.__sound.snapshot().every((s) => s.volume < 0.01), 5000);
   await shot(pl, '103-player-volume');
@@ -130,7 +130,7 @@ run(async ({ mk }) => {
 
   // ---- Joueur qui arrive en cours de route : il se cale sur la position du MJ
   await pl.reload();
-  await pl.getByRole('button', { name: /Réglages du son|Activer le son/ }).waitFor({ timeout: 20000 });
+  await pl.getByRole('button', { name: /Mon volume|Activer le son/ }).waitFor({ timeout: 20000 });
   if (
     await pl
       .getByRole('button', { name: 'Activer le son' })
@@ -172,7 +172,7 @@ run(async ({ mk }) => {
   await shot(bo, '101-player-unlock');
   await unlock.click();
   await until(bo, () => window.__sound.snapshot().some((s) => !s.paused && s.volume > 0.05), 10000);
-  await bo.getByRole('button', { name: 'Réglages du son' }).waitFor();
+  await bo.getByRole('button', { name: 'Mon volume' }).waitFor();
   await bo.close();
 
   // ---- Arret

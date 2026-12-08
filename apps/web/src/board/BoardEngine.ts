@@ -8,12 +8,13 @@ import {
   nearestWall,
   normalizeSight,
   pixelToHex,
+  rectPoints,
   snapToGrid,
   snapWallPoint,
   type Wall,
   type WallKind,
 } from '@onlineboard/engine';
-import type { Drawing, LightDoc, Scene, Token, WallDoc, WithId } from '@onlineboard/shared';
+import type { Drawing, LightDoc, RegionDoc, Scene, Token, WallDoc, WithId } from '@onlineboard/shared';
 import {
   Application,
   Container,
@@ -24,11 +25,12 @@ import {
   type Texture,
   UPDATE_PRIORITY,
 } from 'pixi.js';
+import { RegionLayer } from './RegionLayer';
 import { C, clamp, hex, TokenSprite } from './TokenSprite';
 import { loadTexture, loadVideoTexture } from './textures';
 import { VisionLayer } from './VisionLayer';
 
-export type Tool = 'select' | 'measure' | 'draw' | 'ping' | 'walls' | 'lights';
+export type Tool = 'select' | 'measure' | 'draw' | 'ping' | 'walls' | 'lights' | 'regions';
 
 export interface Viewer {
   uid: string;
@@ -76,6 +78,9 @@ export interface BoardCallbacks {
   onLightSelect?(id: string | null): void;
   onLightMove?(id: string, x: number, y: number): void;
   onMoveBlocked?(): void;
+  /** Automatisation (phase 5.3) */
+  onRegionAdd?(points: number[]): void;
+  onRegionSelect?(id: string | null): void;
 }
 
 const MIN_SCALE = 0.08;
@@ -131,9 +136,15 @@ export class BoardEngine {
   private wallKind: WallKind = 'wall';
   private wallStart: { x: number; y: number } | null = null;
   private lightDrag: { id: string; moved: boolean; x: number; y: number } | null = null;
+  private readonly regionLayer = new RegionLayer();
+  private regionDrag: {
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    hit: string | null;
+  } | null = null;
 
   // Interaction
-  private mode: 'idle' | 'pan' | 'drag' | 'measure' | 'draw' | 'light' = 'idle';
+  private mode: 'idle' | 'pan' | 'drag' | 'measure' | 'draw' | 'light' | 'region' = 'idle';
   private panStart = { x: 0, y: 0, wx: 0, wy: 0 };
   private dragToken: TokenSprite | null = null;
   private dragOffset = { x: 0, y: 0 };
@@ -247,6 +258,7 @@ export class BoardEngine {
       this.gridLayer,
       this.vision.glow,
       this.drawingLayer,
+      this.regionLayer.container,
       this.tokenLayer,
       this.vision.overlay,
       this.vision.edit,
@@ -347,6 +359,7 @@ export class BoardEngine {
 
   setViewer(v: Viewer) {
     this.viewer = v;
+    this.regionLayer.container.visible = v.isGM;
     this.refreshTokens();
   }
 
@@ -357,6 +370,17 @@ export class BoardEngine {
     this.vision?.setEditing(t === 'walls' || t === 'lights');
     if (t !== 'walls') this.vision?.setSelectedWall(null);
     if (t !== 'lights') this.vision?.setSelectedLight(null);
+    this.regionLayer.setEditing(t === 'regions');
+    if (t !== 'regions') this.regionLayer.setSelected(null);
+  }
+
+  /** Regions des declencheurs (MJ). */
+  setRegions(list: WithId<RegionDoc>[]) {
+    this.regionLayer.setRegions(list);
+  }
+
+  selectRegion(id: string | null) {
+    this.regionLayer.setSelected(id);
   }
 
   setWallKind(k: WallKind) {
@@ -837,6 +861,7 @@ export class BoardEngine {
     const s = 1 / this.world.scale.x;
     for (const node of this.cursors.values()) node.scale.set(s);
     this.vision?.setZoom(this.world.scale.x);
+    this.regionLayer.setZoom(this.world.scale.x);
     this.cb.onCameraChange?.(this.getCamera());
   }
 
@@ -938,6 +963,12 @@ export class BoardEngine {
       if (!this.wallStart) this.vision?.previewG.clear();
       return;
     }
+    if (this.tool === 'regions' && e.button === 0) {
+      const q = this.wallPoint(p, e.shiftKey);
+      this.mode = 'region';
+      this.regionDrag = { from: q, to: q, hit: this.regionLayer.hit(p) };
+      return;
+    }
     if (this.tool === 'lights' && e.button === 0) {
       const q = this.snap(p);
       this.vision?.setSelectedLight(null);
@@ -1001,6 +1032,14 @@ export class BoardEngine {
         this.cb.onCursor({ x: p.x, y: p.y, mx: this.measureFrom.x, my: this.measureFrom.y });
         return;
       }
+      case 'region': {
+        const d = this.regionDrag;
+        if (!d) break;
+        d.to = this.wallPoint(p, e.shiftKey);
+        const big = Math.abs(d.to.x - d.from.x) > 2 && Math.abs(d.to.y - d.from.y) > 2;
+        this.regionLayer.showPreview(big ? rectPoints(d.from, d.to) : null);
+        break;
+      }
       case 'light': {
         const d = this.lightDrag;
         if (!d) break;
@@ -1063,6 +1102,20 @@ export class BoardEngine {
         this.measureLabelBg.clear();
         this.measureFrom = null;
         break;
+      case 'region': {
+        const d = this.regionDrag;
+        this.regionDrag = null;
+        this.regionLayer.showPreview(null);
+        if (!d) break;
+        const min = Math.max(4, this.grid.size / 4);
+        if (Math.abs(d.to.x - d.from.x) >= min && Math.abs(d.to.y - d.from.y) >= min) {
+          this.cb.onRegionAdd?.(rectPoints(d.from, d.to).map(round1));
+        } else {
+          this.regionLayer.setSelected(d.hit);
+          this.cb.onRegionSelect?.(d.hit);
+        }
+        break;
+      }
       case 'light': {
         const d = this.lightDrag;
         if (d?.moved) this.cb.onLightMove?.(d.id, round1(d.x), round1(d.y));
@@ -1090,6 +1143,8 @@ export class BoardEngine {
     this.mode = 'idle';
     this.wallStart = null;
     this.lightDrag = null;
+    this.regionDrag = null;
+    this.regionLayer.showPreview(null);
     this.vision?.previewG.clear();
     this.dragToken = null;
     this.measureG.clear();

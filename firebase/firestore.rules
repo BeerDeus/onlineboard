@@ -443,6 +443,20 @@ service cloud.firestore {
           allow delete: if isGM(cid);
         }
 
+        // Regions (pieges, zones de declencheurs) : invisibles des joueurs.
+        match /regions/{regionId} {
+          function validRegion(d) {
+            return d.keys().hasOnly(['name', 'points', 'color', 'createdAt'])
+              && isStr(d.name, 1, 80)
+              && d.points is list && d.points.size() >= 6 && d.points.size() <= 128
+              && isColor(d.color)
+              && d.createdAt is timestamp;
+          }
+          allow read, delete: if isGM(cid);
+          allow create: if isGM(cid) && validRegion(incoming()) && isNowTs(incoming().createdAt);
+          allow update: if isGM(cid) && validRegion(incoming()) && incoming().createdAt == existing().createdAt;
+        }
+
         // ---------- drawings ----------
         match /drawings/{drawingId} {
           function validDrawing(d) {
@@ -746,6 +760,52 @@ service cloud.firestore {
         }
         allow read, delete: if isGM(cid);
         allow create, update: if isGM(cid) && validNode(incoming());
+      }
+
+      // ---------- triggers : automatisation N2 (executee par le navigateur du MJ) ----------
+      match /triggers/{tid} {
+        function validEvent(e) {
+          return e is map && e.keys().hasOnly(['type', 'regionId', 'sceneId', 'wallId'])
+            && e.type in ['enter', 'leave', 'bar-zero', 'turn-start', 'round-start', 'door-open', 'crit', 'manual']
+            && isStrOrNull(e.regionId, 40) && isStrOrNull(e.sceneId, 40) && isStrOrNull(e.wallId, 40);
+        }
+        function validCondition(c) {
+          return c is map && c.keys().hasOnly(['who', 'name', 'once', 'chance'])
+            && c.who in ['any', 'pc', 'npc', 'named']
+            && isStr(c.name, 0, 80)
+            && c.once is bool
+            && c.chance is number && c.chance >= 0 && c.chance <= 100;
+        }
+        function validTrigger(d) {
+          return d.keys().hasOnly(['name', 'enabled', 'event', 'condition', 'actions', 'fired', 'sortKey',
+                                   'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && d.enabled is bool
+            && validEvent(d.event)
+            && validCondition(d.condition)
+            && d.actions is list && d.actions.size() <= 12
+            && d.fired is int && d.fired >= 0
+            && d.sortKey is number
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        allow read, delete: if isGM(cid);
+        allow create: if isGM(cid) && validTrigger(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validTrigger(incoming()) && incoming().createdAt == existing().createdAt;
+      }
+
+      // ---------- scripts : automatisation N3 (QuickJS dans le navigateur du MJ) ----------
+      match /scripts/{scriptId} {
+        function validScript(d) {
+          return d.keys().hasOnly(['name', 'code', 'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && isStr(d.code, 0, 20000)
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        allow read, delete: if isGM(cid);
+        allow create: if isGM(cid) && validScript(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validScript(incoming()) && incoming().createdAt == existing().createdAt;
       }
 
       // ---------- playlists : preparation audio du MJ (invisible des joueurs) ----------
