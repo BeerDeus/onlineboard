@@ -23,6 +23,7 @@ node tests/e2e/10-audio.cjs      # playlists, synchro MJ/joueurs, effets, volume
 node tests/e2e/11-automation.cjs # regions, pieges, declencheurs de porte, script QuickJS
 node tests/e2e/12-3d.cjs         # modeles 3D (vignettes, viewer), figurines, decor 3D, combat en 3D
 node tests/e2e/13-mobile.cjs     # vue mobile (debordements, navigation basse, chat), manifeste ; E2E_PREVIEW=http://localhost:4173 verifie le service worker sur `vite preview`
+node tests/e2e/14-transfer.cjs   # export JSON, duplication, modele communautaire, import d'archive (fichiers recopies)
 ```
 
 Captures : `$SHOTS_DIR` (par défaut `<tmp>/onlineboard-shots`). Chaque script affiche `Console errors: none` en cas de succès.

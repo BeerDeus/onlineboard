@@ -87,4 +87,25 @@ describe('storage', () => {
       uploadBytes(ref(st('p1'), 'users/gm/avatar.webp'), bytes(10), { contentType: 'image/webp' }),
     );
   });
+
+  it('modèles : l’auteur dépose archive et fichiers, tout connecté les lit', async () => {
+    const base = 'templates/gm/tpl1';
+    await assertSucceeds(
+      uploadBytes(ref(st('gm'), `${base}/campaign.json`), bytes(50), { contentType: 'application/json' }),
+    );
+    await assertSucceeds(
+      uploadBytes(ref(st('gm'), `${base}/files/assets/a1/carte.webp`), bytes(50), {
+        contentType: 'image/webp',
+      }),
+    );
+    await assertSucceeds(getBytes(ref(st('stranger'), `${base}/campaign.json`)));
+    await assertFails(getBytes(ref(st(null), `${base}/campaign.json`)));
+    // Pas dans le dossier d'un autre, pas de type arbitraire
+    await assertFails(
+      uploadBytes(ref(st('p1'), `${base}/campaign.json`), bytes(50), { contentType: 'application/json' }),
+    );
+    await assertFails(
+      uploadBytes(ref(st('gm'), `${base}/page.html`), bytes(50), { contentType: 'text/html' }),
+    );
+  });
 });

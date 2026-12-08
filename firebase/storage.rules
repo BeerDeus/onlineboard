@@ -42,6 +42,15 @@ service firebase.storage {
         && (request.resource == null || (isImage() && request.resource.size < mb(5)));
     }
 
+    // Modeles communautaires : archive JSON + copies des fichiers, ecrits par leur auteur
+    match /templates/{uid}/{tid}/{file=**} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && (request.resource == null
+            || (request.resource.contentType == 'application/json' && request.resource.size < mb(20))
+            || allowedAsset());
+    }
+
     // Assets de campagne : lecture membres (affichage en jeu), ecriture MJ
     match /campaigns/{cid}/assets/{assetId}/{file} {
       allow read: if isMember(cid);

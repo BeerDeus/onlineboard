@@ -129,6 +129,12 @@ describe('fiches', () => {
     await assertSucceeds(setDoc(p('gm'), { notes: 'Traître !' }));
     await assertFails(getDoc(p('p1')));
     await assertFails(setDoc(p('p1'), { notes: 'x' }));
+    await assertFails(setDoc(p('gm'), { notes: 'x', extra: 1 }));
+    // Lecture en liste (export de campagne)
+    const col = (uid: string) => collection(fs(env, uid), 'campaigns', CID, 'actors', 'npc1', 'private');
+    await assertSucceeds(getDocs(col('gm')));
+    await assertFails(getDocs(col('p1')));
+    await assertSucceeds(deleteDoc(p('gm')));
   });
 });
 

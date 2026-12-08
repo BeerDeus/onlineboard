@@ -1,5 +1,5 @@
 import type { Campaign, WithId } from '@onlineboard/shared';
-import { Link2, Plus, Sparkles } from 'lucide-react';
+import { FileUp, Library, Link2, Plus, Sparkles } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { CampaignCard } from '@/features/campaigns/CampaignCard';
 import { CreateCampaignDialog } from '@/features/campaigns/CreateCampaignDialog';
 import { useMyCampaigns } from '@/features/campaigns/hooks';
 import { parseInviteLink } from '@/features/invites/api';
+import { ImportCampaignDialog, TemplatesDialog } from '@/features/transfer/TransferDialogs';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { Button } from '@/ui/Button';
@@ -63,6 +64,8 @@ export function Dashboard() {
   const user = useCurrentUser();
   const { data, loading, error } = useMyCampaigns(user.uid);
   const [filter, setFilter] = useState<Filter>('all');
+  const [importing, setImporting] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [params, setParams] = useSearchParams();
   const [creating, setCreatingRaw] = useState(params.get('new') === '1');
   const setCreating = (open: boolean) => {
@@ -89,6 +92,14 @@ export function Dashboard() {
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <JoinByLink />
+          <div className="flex gap-2">
+            <Button icon={<Library className="h-4 w-4" />} onClick={() => setBrowsing(true)}>
+              Modèles
+            </Button>
+            <Button icon={<FileUp className="h-4 w-4" />} onClick={() => setImporting(true)}>
+              Importer
+            </Button>
+          </div>
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
             Nouvelle campagne
           </Button>
@@ -162,6 +173,8 @@ export function Dashboard() {
       )}
 
       <CreateCampaignDialog open={creating} onOpenChange={setCreating} />
+      <ImportCampaignDialog open={importing} onOpenChange={setImporting} />
+      <TemplatesDialog open={browsing} onOpenChange={setBrowsing} />
     </div>
   );
 }

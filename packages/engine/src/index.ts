@@ -9,5 +9,6 @@ export * from './space3d';
 export * from './system';
 export * from './tables';
 export * from './templates';
+export * from './transfer';
 export * from './triggers';
 export * from './vision';

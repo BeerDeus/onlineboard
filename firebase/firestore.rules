@@ -45,6 +45,39 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- templates/{tid} : modeles de campagne communautaires ----------
+    // Lisibles par toute personne connectee ; l'auteur publie, met a jour et retire les siens.
+    // L'archive JSON et ses fichiers vivent dans Storage sous templates/{authorId}/{tid}/.
+    match /templates/{tid} {
+      function validStats(x) {
+        return x is map
+          && x.keys().hasOnly(['scenes', 'tokens', 'actors', 'journal', 'assets', 'files'])
+          && x.scenes is int && x.tokens is int && x.actors is int
+          && x.journal is int && x.assets is int && x.files is int;
+      }
+      function validTemplate(d) {
+        return d.keys().hasOnly(['name', 'description', 'system', 'coverUrl', 'authorId', 'authorName',
+                                 'archivePath', 'archiveUrl', 'size', 'stats', 'createdAt', 'updatedAt'])
+          && isStr(d.name, 1, 80)
+          && isStr(d.description, 0, 2000)
+          && d.system in ['blank', 'd20', 'd100', 'pool', 'narrative']
+          && isStrOrNull(d.coverUrl, 2048)
+          && d.authorId == me()
+          && isStr(d.authorName, 1, 60)
+          && d.archivePath == 'templates/' + me() + '/' + tid + '/campaign.json'
+          && isStr(d.archiveUrl, 1, 2048)
+          && d.size is int && d.size >= 0 && d.size <= 20971520
+          && validStats(d.stats)
+          && d.createdAt is timestamp
+          && isNowTs(d.updatedAt);
+      }
+      allow read: if signedIn();
+      allow create: if signedIn() && validTemplate(incoming()) && isNowTs(incoming().createdAt);
+      allow update: if signedIn() && existing().authorId == me() && validTemplate(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if signedIn() && existing().authorId == me();
+    }
+
     // ---------- campaigns/{cid} ----------
     match /campaigns/{cid} {
       function validCampaign(d) {
@@ -568,8 +601,9 @@ service cloud.firestore {
 
         // Notes secretes du MJ
         match /private/{docId} {
-          allow read, write: if isGM(cid)
-            && (request.resource == null || (incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000)));
+          allow read, delete: if isGM(cid);
+          allow create, update: if isGM(cid)
+            && incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000);
         }
       }
 

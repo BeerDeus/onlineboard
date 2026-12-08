@@ -1,13 +1,21 @@
 import { CAMPAIGN_STATUS_LABELS, LIMITS, type SystemTemplate } from '@onlineboard/shared';
-import { Archive, ArchiveRestore, ImagePlus, Save, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Download, ImagePlus, Library, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { AssetPickerDialog } from '@/features/assets/AssetPickerDialog';
+import { useCurrentUser } from '@/features/auth/store';
 import { deleteCampaign, updateCampaign } from '@/features/campaigns/api';
 import { CampaignCover } from '@/features/campaigns/CampaignCard';
 import { PlayerCountInput, TemplatePicker } from '@/features/campaigns/CreateCampaignDialog';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { downloadArchive, duplicateCampaign, exportCampaign } from '@/features/transfer/api';
+import {
+  ProgressLine,
+  PublishTemplateDialog,
+  useFinishImport,
+  useProgress,
+} from '@/features/transfer/TransferDialogs';
 import { errorMessage } from '@/lib/errors';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
@@ -25,6 +33,38 @@ export function Settings() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [picking, setPicking] = useState(false);
+  const user = useCurrentUser();
+  const finish = useFinishImport();
+  const [transfer, setTransfer] = useState<'export' | 'duplicate' | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const { progress, report, clear } = useProgress();
+
+  async function runExport() {
+    setTransfer('export');
+    clear();
+    try {
+      downloadArchive(await exportCampaign(campaign, user.uid, report));
+      toast.success('Archive téléchargée.');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setTransfer(null);
+      clear();
+    }
+  }
+
+  async function runDuplicate() {
+    setTransfer('duplicate');
+    clear();
+    try {
+      finish(await duplicateCampaign(campaign, user, report));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setTransfer(null);
+      clear();
+    }
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -142,6 +182,37 @@ export function Settings() {
               {archived ? 'Désarchiver' : 'Archiver la campagne'}
             </Button>
           </section>
+          <section className="panel flex flex-col gap-3 p-5">
+            <h2 className="text-lg text-vellum-100">Sauvegarde et partage</h2>
+            <p className="text-sm text-vellum-400">
+              L’archive contient scènes, fiches, journal, objets, outils, scénario, automatisations et
+              playlists ; les fichiers sont référencés et recopiés à l’import.
+            </p>
+            <Button
+              icon={<Download className="h-4 w-4" />}
+              loading={transfer === 'export'}
+              disabled={!!transfer}
+              onClick={runExport}
+            >
+              Exporter (JSON)
+            </Button>
+            <Button
+              icon={<Copy className="h-4 w-4" />}
+              loading={transfer === 'duplicate'}
+              disabled={!!transfer}
+              onClick={runDuplicate}
+            >
+              Dupliquer la campagne
+            </Button>
+            <Button
+              icon={<Library className="h-4 w-4" />}
+              disabled={!!transfer}
+              onClick={() => setPublishing(true)}
+            >
+              Publier comme modèle
+            </Button>
+            <ProgressLine progress={progress} />
+          </section>
           {isOwner && (
             <section className="flex flex-col gap-3 border border-crimson-500/30 bg-crimson-500/5 p-5">
               <h2 className="text-lg text-crimson-500">Zone dangereuse</h2>
@@ -167,6 +238,7 @@ export function Settings() {
           title="Image de couverture"
           onPick={(a) => setCoverUrl(a.url)}
         />
+        <PublishTemplateDialog campaign={campaign} open={publishing} onOpenChange={setPublishing} />
         <ConfirmDialog
           open={deleting}
           onOpenChange={setDeleting}

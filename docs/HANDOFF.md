@@ -5,7 +5,7 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 
 ## État
 - Phases 0 → 6 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Phase 7.1 (mobile, PWA) faite. Prochaine : **Phase 7.2** (import/export, duplication, modèles communautaires).
+- Phases 7.1 (mobile, PWA) et 7.2 (import/export, duplication, modèles communautaires) faites. Prochaine : **Phase 7.3** (App Check, perf, accessibilité, e2e).
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -36,6 +36,7 @@ apps/web/src
     audio/        playlists + canaux `sound/{chid}` ; SoundPlayer (<audio>, heure serveur RTDB), SoundProvider, AudioPanel, SoundControl
     three/        3D (three.js, toujours en import dynamique) : models.ts (chargement/normalisation, vignettes), ModelViewer, Table3D (moteur imperatif de la vue 3D), TableView3D
     automation/   regions, declencheurs, scripts : AutomationRunner (leader Web Locks, cote MJ), sandbox.ts (QuickJS), RegionEditor, TriggerEditor ; page pages/campaign/Automation.tsx
+    transfer/     export/import d'archive, duplication, modèles communautaires (TransferDialogs : Importer, Modèles, Publier)
   pages/campaign/ pages du hub (rail numéroté)
   ui/             design system
 packages/engine   logique pure testée : dés, grille, système de règles, modèles
@@ -79,6 +80,8 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - Jeton déposé sur la carte : il est sélectionné à l'accusé de réception du serveur (après l'instantané local) ; en e2e, attendre cette sélection avant de cliquer un autre jeton.
 - Vue 3D : `window.__table3d` (émulateurs) expose `debug()`, `screenOf(x, y, altitude)` et `screenPosition(id)` pour cliquer dans la scène. Chat : `/r 1d20+4 # Libellé` (le libellé suit `#`).
 - PWA : le service worker n’est enregistré qu’en production hors émulateurs ; pour le tester : `pnpm --filter web build`, `vite preview --port 4173` puis `E2E_PREVIEW=http://localhost:4173 node tests/e2e/13-mobile.cjs`. Changer le nom des caches (`ob-shell-v1`) si la stratégie change.
+- Import/export : logique pure dans `packages/engine/src/transfer.ts` (format, manifeste de fichiers, préparation des documents). Toute nouvelle collection de campagne doit être ajoutée à `ARCHIVE_COLLECTIONS` (et à la purge). Les règles de type `request.resource == null` cassent les lectures en liste : séparer `read` et `write`.
+- Vite dev : après un arrêt brutal, supprimer `apps/web/node_modules/.vite/lock/*` avant de relancer.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
 ## Déploiement (automatique sur push)

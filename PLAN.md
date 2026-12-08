@@ -384,6 +384,9 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Suppression de campagne | Purge côté client de toutes les sous-collections (bibliothèque, table, journal, outils, scénario, objets, fiches, système, combat) avant le document |
 | PWA | Service worker écrit à la main (`public/sw.js`), actif seulement en production : coquille en réseau d’abord (repli hors ligne sur `/`), fichiers `/assets/` en cache d’abord (160 max) ; aucune donnée Firebase ni fichier de la bibliothèque mis en cache |
 | Mobile | Sous 768 px : barre d’outils MJ masquée, panneaux en plein écran ouverts par une barre de navigation basse (Carte, Chat, Fiches, Combat, Journal, Scènes), inspecteur de jeton en feuille basse |
+| Import / export | Archive JSON (`*.onlineboard.json`) qui garde les identifiants des documents ; dates codées `{ "$ts": ms }`. Exportés : système, bibliothèque, scènes (jetons, murs, lumières, régions, dessins), fiches (+ notes MJ), objets, journal (+ sections secrètes), tables, paquets, macros de l’exportateur, scénario, automatisations, playlists. Jamais : membres, invitations, chat, combat, son en cours, mains. Les fichiers ne sont pas embarqués : un manifeste liste leurs URL, recopiées dans la nouvelle campagne à l’import (sinon l’URL d’origine reste utilisée). À l’import, l’importateur devient auteur de tout, les fiches et notes perdent leurs propriétaires, l’accès « toute la table » est conservé, les paquets sont remélangés |
+| Duplication | Export + import dans le navigateur (nom « … (copie) ») |
+| Modèles communautaires | Collection `templates` lisible par toute personne connectée, écrite par l’auteur ; archive et copies des fichiers dans Storage `templates/{auteur}/{id}/` (survivent à la campagne d’origine). Tout le contenu MJ est partagé (secrets compris) : averti à la publication. Pas de modération (à ajouter si ouverture publique) |
 
 ## 11. Roadmap
 
@@ -454,7 +457,7 @@ Chaque phase = livrable déployé en prod, utilisable.
 
 ### Phase 7 — Finitions
 - [x] Vue mobile joueur, PWA installable
-- [ ] Import/export campagne, duplication, modèles communautaires
+- [x] Import/export campagne, duplication, modèles communautaires
 - [ ] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
 - [ ] Planning de sessions (dates, dispo, rappels), résumé de session, XP
 
