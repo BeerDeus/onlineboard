@@ -307,9 +307,19 @@ service cloud.firestore {
             && g.unit in ['m', 'ft', 'case', 'km', 'mi']
             && g.unitPerCell is number && g.unitPerCell > 0;
         }
+        /** Vision dynamique : brouillard, obscurite (0..1), memoire d'exploration, remise a zero. */
+        function validVision(v) {
+          return v == null || (v is map
+            && v.keys().hasOnly(['fog', 'darkness', 'explore', 'resetAt'])
+            && v.fog is bool
+            && v.darkness is number && v.darkness >= 0 && v.darkness <= 1
+            && v.explore is bool
+            && v.resetAt is number);
+        }
         function validScene(d) {
           return d.keys().hasOnly(['name', 'background', 'width', 'height', 'bgColor', 'grid', 'playersCanDraw',
-                                   'sortKey', 'createdAt', 'updatedAt'])
+                                   'vision', 'sortKey', 'createdAt', 'updatedAt'])
+            && validVision(d.get('vision', null))
             && isStr(d.name, 1, 80)
             && (d.background == null || (d.background is map
                 && d.background.keys().hasOnly(['assetId', 'url', 'kind'])
@@ -339,11 +349,27 @@ service cloud.firestore {
               && b.value is number && b.max is number && b.max >= 0
               && b.public is bool);
           }
+          function validSight(v) {
+            return v == null || (v is map
+              && v.keys().hasOnly(['enabled', 'range', 'darkvision'])
+              && v.enabled is bool
+              && (v.range == null || (v.range is number && v.range > 0 && v.range <= 120))
+              && v.darkvision is number && v.darkvision >= 0 && v.darkvision <= 120);
+          }
+          function validTokenLight(v) {
+            return v == null || (v is map
+              && v.keys().hasOnly(['bright', 'dim', 'color'])
+              && v.bright is number && v.bright >= 0 && v.bright <= 120
+              && v.dim is number && v.dim >= 0 && v.dim <= 120
+              && isColor(v.color));
+          }
           function validToken(d) {
             return d.keys().hasOnly(['name', 'imageUrl', 'assetId', 'x', 'y', 'size', 'rotation', 'layer', 'hidden',
                                      'locked', 'ownerIds', 'color', 'showName', 'bar', 'conditions', 'actorId',
-                                     'createdAt', 'updatedAt'])
+                                     'sight', 'light', 'createdAt', 'updatedAt'])
               && isStrOrNull(d.get('actorId', null), 40)
+              && validSight(d.get('sight', null))
+              && validTokenLight(d.get('light', null))
               && isStr(d.name, 0, 80)
               && isStrOrNull(d.imageUrl, 2048)
               && isStrOrNull(d.assetId, 40)
@@ -380,6 +406,40 @@ service cloud.firestore {
           allow update: if validToken(incoming())
             && incoming().createdAt == existing().createdAt
             && (isGM(cid) || (canSeeScene(sceneId) && ownerEdit()));
+          allow delete: if isGM(cid);
+        }
+
+        // ---------- walls : murs, portes, fenetres ----------
+        match /walls/{wallId} {
+          function validWall(d) {
+            return d.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 'kind', 'open', 'locked'])
+              && d.x1 is number && d.y1 is number && d.x2 is number && d.y2 is number
+              && d.kind in ['wall', 'door', 'secret', 'window']
+              && d.open is bool && d.locked is bool;
+          }
+          allow get, list: if canSeeScene(sceneId);
+          allow create: if isGM(cid) && validWall(incoming());
+          // Un joueur ouvre ou ferme une porte (visible, non verrouillee) de la scene montree
+          allow update: if validWall(incoming())
+            && (isGM(cid)
+                || (canSeeScene(sceneId) && existing().kind == 'door' && existing().locked == false
+                    && changedOnly(['open'])));
+          allow delete: if isGM(cid);
+        }
+
+        // ---------- lights : sources de lumiere fixes ----------
+        match /lights/{lightId} {
+          function validLight(d) {
+            return d.keys().hasOnly(['x', 'y', 'bright', 'dim', 'color', 'intensity', 'on'])
+              && d.x is number && d.y is number
+              && d.bright is number && d.bright >= 0 && d.bright <= 120
+              && d.dim is number && d.dim >= 0 && d.dim <= 120
+              && isColor(d.color)
+              && d.intensity is number && d.intensity >= 0 && d.intensity <= 1
+              && d.on is bool;
+          }
+          allow get, list: if canSeeScene(sceneId);
+          allow create, update: if isGM(cid) && validLight(incoming());
           allow delete: if isGM(cid);
         }
 

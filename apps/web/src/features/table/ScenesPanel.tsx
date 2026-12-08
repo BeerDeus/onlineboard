@@ -1,4 +1,5 @@
 import {
+  DEFAULT_VISION,
   DISTANCE_UNITS,
   GRID_TYPE_LABELS,
   GRID_TYPES,
@@ -6,6 +7,7 @@ import {
   type GridType,
   SCENE_LIMITS,
   type Scene,
+  type SceneVision,
   type WithId,
 } from '@onlineboard/shared';
 import { ChevronLeft, Copy, Eye, ImagePlus, MapPinned, Plus, Settings2, Trash2, Users } from 'lucide-react';
@@ -278,6 +280,69 @@ function SceneSettings({ scene, onBack }: { scene: WithId<Scene>; onBack: () => 
           </div>
         </>
       )}
+
+      <div className="rule-double" />
+      <p className="label-mono text-wax-400">Vision & lumière</p>
+      {(() => {
+        const vision = draft.vision ?? null;
+        const setVision = (v: Partial<SceneVision> | null, now = false) => {
+          const next = v === null ? null : { ...(vision ?? { ...DEFAULT_VISION, fog: false }), ...v };
+          setDraft({ ...draft, vision: next });
+          patch({ vision: next }, now);
+        };
+        return (
+          <>
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-vellum-200">
+              Brouillard (vision des jetons)
+              <input
+                type="checkbox"
+                checked={!!vision?.fog}
+                onChange={(e) => setVision({ fog: e.target.checked }, true)}
+                className="h-4 w-4 accent-wax-500"
+                aria-label="Brouillard"
+              />
+            </label>
+            <Row label="Obscurité" hint={`${Math.round((vision?.darkness ?? 0) * 100)} %`}>
+              <Slider
+                label="Obscurité"
+                value={vision?.darkness ?? 0}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(darkness) => setVision({ darkness })}
+              />
+            </Row>
+            {vision?.fog && (
+              <>
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-vellum-200">
+                  Mémoriser les zones explorées
+                  <input
+                    type="checkbox"
+                    checked={vision.explore}
+                    onChange={(e) => setVision({ explore: e.target.checked }, true)}
+                    className="h-4 w-4 accent-wax-500"
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setVision({ resetAt: Date.now() }, true);
+                    toast.success('Exploration effacée pour tous les joueurs.');
+                  }}
+                >
+                  Effacer l’exploration des joueurs
+                </Button>
+              </>
+            )}
+            <p className="text-[11px] text-vellum-400">
+              Murs, portes et lumières : outils <span className="font-mono">W</span> et{' '}
+              <span className="font-mono">L</span> de la barre de gauche. Vision et lumière d’un jeton : dans
+              sa fiche de jeton.
+            </p>
+          </>
+        );
+      })()}
 
       <div className="rule-double" />
       <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-vellum-200">

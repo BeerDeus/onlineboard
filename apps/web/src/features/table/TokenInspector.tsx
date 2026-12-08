@@ -1,3 +1,4 @@
+import { LIGHT_PRESETS, normalizeSight } from '@onlineboard/engine';
 import { TOKEN_CONDITIONS, type Token, type TokenBar, type WithId } from '@onlineboard/shared';
 import {
   Eye,
@@ -371,6 +372,9 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
                 </Toggle>
               </div>
             </Section>
+            <Section title="Vision & lumière">
+              <VisionFields token={token} save={save} />
+            </Section>
             <Section title="Fiche liée">
               <select
                 aria-label="Fiche liée"
@@ -438,6 +442,77 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
         )}
         {!canEdit && <p className="text-xs text-vellum-400">Ce jeton ne t’appartient pas.</p>}
       </div>
+    </div>
+  );
+}
+
+/** Vision (portee, vision dans le noir) et lumiere portee d'un jeton (MJ). */
+function VisionFields({ token, save }: { token: WithId<Token>; save: (p: TokenPatch) => void }) {
+  const sight = normalizeSight(token.sight);
+  const preset = LIGHT_PRESETS.findIndex(
+    (p) =>
+      (p.light === null && !token.light) ||
+      (p.light && token.light && p.light.bright === token.light.bright && p.light.dim === token.light.dim),
+  );
+  const num = (v: string) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(120, n) : 0;
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5">
+        <Toggle
+          on={sight.enabled}
+          onClick={() => save({ sight: { ...sight, enabled: !sight.enabled } })}
+          title="Ce jeton voit (brouillard)"
+        >
+          {sight.enabled ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          {sight.enabled ? 'Voit' : 'Aveugle'}
+        </Toggle>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-[10px] text-vellum-400">Portée (cases, vide = ∞)</span>
+          <Input
+            type="number"
+            min={0}
+            max={120}
+            value={sight.range ?? ''}
+            aria-label="Portée de vue"
+            onChange={(e) => save({ sight: { ...sight, range: num(e.target.value) || null } })}
+            className="h-8 text-sm"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-[10px] text-vellum-400">Vision dans le noir</span>
+          <Input
+            type="number"
+            min={0}
+            max={120}
+            value={sight.darkvision || ''}
+            aria-label="Vision dans le noir"
+            onChange={(e) => save({ sight: { ...sight, darkvision: num(e.target.value) } })}
+            className="h-8 text-sm"
+          />
+        </div>
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className="font-mono text-[10px] text-vellum-400">Lumière portée</span>
+        <select
+          aria-label="Lumière portée"
+          value={preset}
+          onChange={(e) => save({ light: LIGHT_PRESETS[Number(e.target.value)]?.light ?? null })}
+          className="h-8 bg-night-950/60 px-2 text-sm text-vellum-100"
+        >
+          {preset < 0 && <option value={-1}>Personnalisée</option>}
+          {LIGHT_PRESETS.map((p, i) => (
+            <option key={p.label} value={i}>
+              {p.label}
+              {p.light ? ` (${p.light.bright}/${p.light.dim})` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

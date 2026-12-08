@@ -45,9 +45,47 @@ export interface Scene {
   grid: GridSettings;
   /** Les joueurs peuvent-ils dessiner sur cette scene ? */
   playersCanDraw: boolean;
+  /** Vision dynamique (absente = tout est visible). */
+  vision?: SceneVision | null;
   sortKey: number;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
+}
+
+export interface SceneVision {
+  /** Brouillard : les joueurs ne voient que ce que leurs jetons voient. */
+  fog: boolean;
+  /** Obscurite ambiante 0 (plein jour) .. 1 (nuit noire) : seules les zones eclairees sont visibles. */
+  darkness: number;
+  /** Les zones deja explorees restent visibles (assombries). */
+  explore: boolean;
+  /** Horodatage de remise a zero de l'exploration (ms). */
+  resetAt: number;
+}
+
+export const DEFAULT_VISION: SceneVision = { fog: true, darkness: 0, explore: true, resetAt: 0 };
+
+export type WallKindData = 'wall' | 'door' | 'secret' | 'window';
+
+export interface WallDoc {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  kind: WallKindData;
+  open: boolean;
+  locked: boolean;
+}
+
+export interface LightDoc {
+  x: number;
+  y: number;
+  /** Rayons en cases. */
+  bright: number;
+  dim: number;
+  color: string;
+  intensity: number;
+  on: boolean;
 }
 
 export const DEFAULT_GRID: GridSettings = {
@@ -98,6 +136,10 @@ export interface Token {
   conditions: string[];
   /** Fiche liee (la jauge suit alors la ressource du systeme). */
   actorId?: string | null;
+  /** Vision (absente = vision normale illimitee). Portees en cases. */
+  sight?: { enabled: boolean; range: number | null; darkvision: number } | null;
+  /** Lumiere portee (torche…). Rayons en cases. */
+  light?: { bright: number; dim: number; color: string } | null;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
 }

@@ -14,6 +14,10 @@ export const C = {
   verdigris: 0x5cc0a8,
   ochre: 0xe2b65c,
   crimson: 0xe0475f,
+  ochre400: 0xe2b65c,
+  verdigris400: 0x5cc0a8,
+  crimson500: 0xe0475f,
+  lapis400: 0x8ea6e6,
 };
 
 export const hex = (color: string) => Number.parseInt(color.replace('#', ''), 16);

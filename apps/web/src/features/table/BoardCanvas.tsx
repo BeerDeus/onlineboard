@@ -40,16 +40,15 @@ export function BoardCanvas({
     if (!el) return;
     let engine: BoardEngine | null = null;
     let disposed = false;
-    const proxy: BoardCallbacks = {
-      onSelect: (id) => cbRef.current.onSelect(id),
-      onTokenDrag: (id, x, y) => cbRef.current.onTokenDrag(id, x, y),
-      onTokenDrop: (id, x, y) => cbRef.current.onTokenDrop(id, x, y),
-      onTokenDoubleClick: (id) => cbRef.current.onTokenDoubleClick?.(id),
-      onCursor: (p) => cbRef.current.onCursor(p),
-      onPing: (x, y) => cbRef.current.onPing(x, y),
-      onDrawEnd: (pts) => cbRef.current.onDrawEnd(pts),
-      onCameraChange: (c) => cbRef.current.onCameraChange?.(c),
-    };
+    // Toute methode demandee est relayee a la derniere version des callbacks
+    const proxy = new Proxy({} as BoardCallbacks, {
+      get:
+        (_t, key) =>
+        (...args: unknown[]) => {
+          const fn = (cbRef.current as unknown as Record<string | symbol, unknown>)[key];
+          return typeof fn === 'function' ? (fn as (...a: unknown[]) => unknown)(...args) : undefined;
+        },
+    });
     BoardEngine.create(el, proxy)
       .then((e) => {
         if (disposed) {

@@ -1,5 +1,5 @@
-import { type CombatState, computeSheet, currentId, EMPTY_COMBAT } from '@onlineboard/engine';
-import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
+import { type CombatState, computeSheet, currentId, EMPTY_COMBAT, type WallKind } from '@onlineboard/engine';
+import type { Drawing, LightDoc, Scene, TableState, Token, WallDoc, WithId } from '@onlineboard/shared';
 import {
   BookOpen,
   ChevronLeft,
@@ -26,6 +26,17 @@ import { useActors } from '@/features/characters/hooks';
 import { subscribeCombat } from '@/features/combat/api';
 import { useSystem } from '@/features/rules/hooks';
 import { WaitingRoom } from '@/features/session/WaitingRoom';
+import {
+  addLight,
+  addWalls,
+  deleteLight,
+  deleteWalls,
+  setDoorOpen,
+  subscribeLights,
+  subscribeWalls,
+  updateLight,
+} from '@/features/vision/api';
+import { VisionEditor } from '@/features/vision/VisionEditor';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { useSubscription } from '@/lib/useSubscription';
@@ -76,6 +87,8 @@ import { Toolbar } from './Toolbar';
 import { ToolsPanel } from './ToolsPanel';
 
 const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
+const NO_WALLS: WithId<WallDoc>[] = [];
+const NO_LIGHTS: WithId<LightDoc>[] = [];
 
 /** Point d'entree : salle d'attente pour les joueurs tant que la partie n'est pas lancee. */
 export function TablePage() {
@@ -142,6 +155,15 @@ function TableRoom() {
     (ok, ko) => subscribeDrawings(cid, sceneId!, ok, ko),
   );
   const drawings = drawingSub.data ?? [];
+  const wallSub = useSubscription<WithId<WallDoc>[]>(sceneId ? `walls:${cid}:${sceneId}` : null, (ok, ko) =>
+    subscribeWalls(cid, sceneId!, ok, ko),
+  );
+  const walls = wallSub.data ?? NO_WALLS;
+  const lightSub = useSubscription<WithId<LightDoc>[]>(
+    sceneId ? `lights:${cid}:${sceneId}` : null,
+    (ok, ko) => subscribeLights(cid, sceneId!, ok, ko),
+  );
+  const lights = lightSub.data ?? NO_LIGHTS;
 
   // ---------- Fiches (phase 3) ----------
   const systemSub = useSystem(cid);
@@ -189,6 +211,9 @@ function TableRoom() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900);
   const [placement, setPlacement] = useState<TokenPlacement>({ layer: 'token', hidden: false });
   const [ending, setEnding] = useState(false);
+  const [wallKind, setWallKind] = useState<WallKind>('wall');
+  const [selectedWall, setSelectedWall] = useState<string | null>(null);
+  const [selectedLight, setSelectedLight] = useState<string | null>(null);
 
   // ---------- Temps reel ----------
   const [realtimeReady, setRealtimeReady] = useState(false);
@@ -238,6 +263,20 @@ function TableRoom() {
   useEffect(() => engine?.setTool(tool), [engine, tool]);
   useEffect(() => engine?.setTurnToken(turnTokenId), [engine, turnTokenId]);
   useEffect(() => engine?.setDrawColor(drawColor), [engine, drawColor]);
+  useEffect(() => engine?.setWalls(wallSub.data ?? null), [engine, wallSub.data]);
+  useEffect(() => engine?.setLights(lights), [engine, lights]);
+  useEffect(() => engine?.setWallKind(wallKind), [engine, wallKind]);
+  // Remise a zero de l'exploration demandee par le MJ pendant la partie
+  const resetAt = scene?.vision?.resetAt ?? 0;
+  const lastReset = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastReset.current !== null && resetAt > lastReset.current) engine?.resetExploration();
+    lastReset.current = resetAt;
+  }, [resetAt, engine]);
+  useEffect(() => {
+    if (tool !== 'walls') setSelectedWall(null);
+    if (tool !== 'lights') setSelectedLight(null);
+  }, [tool]);
   const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   useEffect(() => {
     if (!engine) return;
@@ -286,6 +325,33 @@ function TableRoom() {
       if (t?.actorId && actorsById.has(t.actorId)) openSheet(t.actorId);
     },
     onPing: (x, y) => sceneId && sendPing(cid, sceneId, uid, x, y, me.color),
+    onWallAdd: (w) => {
+      if (sceneId) addWalls(cid, sceneId, [w]).catch((e) => toast.error(errorMessage(e)));
+    },
+    onWallSelect: setSelectedWall,
+    onDoorToggle: (id) => {
+      const w = walls.find((x) => x.id === id);
+      if (!w || !sceneId) return;
+      if (w.locked && !isGM) {
+        toast.message('La porte est verrouillée.');
+        return;
+      }
+      setDoorOpen(cid, sceneId, id, !w.open).catch((e) => toast.error(errorMessage(e)));
+    },
+    onLightAdd: (x, y) => {
+      if (!sceneId) return;
+      addLight(cid, sceneId, { x, y, bright: 4, dim: 8, color: '#ffb347', intensity: 0.8, on: true })
+        .then((id) => {
+          setSelectedLight(id);
+          engine?.selectLight(id);
+        })
+        .catch((e) => toast.error(errorMessage(e)));
+    },
+    onLightSelect: setSelectedLight,
+    onLightMove: (id, x, y) => {
+      if (sceneId) updateLight(cid, sceneId, id, { x, y }).catch((e) => toast.error(errorMessage(e)));
+    },
+    onMoveBlocked: () => toast.message('Un mur barre le passage.'),
     onDrawEnd: (points) => {
       if (!sceneId || !scene) return;
       addDrawing(cid, sceneId, uid, points, drawColor, Math.max(2, scene.grid.size * 0.05)).catch((e) =>
@@ -337,9 +403,17 @@ function TableRoom() {
       if (t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      const map: Record<string, Tool> = { v: 'select', m: 'measure', d: 'draw', p: 'ping' };
+      const map: Record<string, Tool> = {
+        v: 'select',
+        m: 'measure',
+        d: 'draw',
+        p: 'ping',
+        w: 'walls',
+        l: 'lights',
+      };
       if (map[k] && scene) {
         if (k === 'd' && !isGM && !scene.playersCanDraw) return;
+        if ((k === 'w' || k === 'l') && !isGM) return;
         setTool(map[k]);
         return;
       }
@@ -347,6 +421,18 @@ function TableRoom() {
       if (k === 'escape') {
         engine?.select(null);
         setTool('select');
+      }
+      if (isGM && sceneId && (k === 'delete' || k === 'backspace') && (selectedWall || selectedLight)) {
+        e.preventDefault();
+        if (selectedWall)
+          deleteWalls(cid, sceneId, [selectedWall]).catch((err) => toast.error(errorMessage(err)));
+        if (selectedLight)
+          deleteLight(cid, sceneId, selectedLight).catch((err) => toast.error(errorMessage(err)));
+        setSelectedWall(null);
+        setSelectedLight(null);
+        engine?.selectWall(null);
+        engine?.selectLight(null);
+        return;
       }
       if (!selected || !sceneId) return;
       const canMove = isGM || (selected.ownerIds.includes(uid) && !selected.locked);
@@ -369,6 +455,10 @@ function TableRoom() {
           { x: selected.x + dir[0] * step, y: selected.y + dir[1] * step },
           selected.size,
         );
+        if (!engine.canMoveTo(selected.id, p.x, p.y)) {
+          toast.message('Un mur barre le passage.');
+          return;
+        }
         updateToken(cid, sceneId, selected.id, { x: p.x, y: p.y }).catch((err) =>
           toast.error(errorMessage(err)),
         );
@@ -376,7 +466,7 @@ function TableRoom() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [engine, scene, sceneId, selected, isGM, uid, cid]);
+  }, [engine, scene, sceneId, selected, isGM, uid, cid, selectedWall, selectedLight]);
 
   const ctx: TableContextValue = {
     cid,
@@ -411,7 +501,26 @@ function TableRoom() {
     system,
     openSheet,
     combat,
+    walls,
+    lights,
+    wallKind,
+    setWallKind,
+    selectedWall,
+    setSelectedWall: (id) => {
+      setSelectedWall(id);
+      engine?.selectWall(id);
+    },
+    selectedLight,
+    setSelectedLight: (id) => {
+      setSelectedLight(id);
+      engine?.selectLight(id);
+    },
   };
+  // Joueur dans le brouillard sans jeton qui voit
+  const blind =
+    !isGM &&
+    !!scene?.vision?.fog &&
+    !tokens.some((t) => t.layer === 'token' && t.ownerIds.includes(uid) && (t.sight?.enabled ?? true));
 
   const online = presence.filter((p) => nameOf.has(p.uid));
   const activeName = scenes.find((s) => s.id === state.activeSceneId)?.name;
@@ -572,6 +681,14 @@ function TableRoom() {
             )}
 
             {scene && <Hotbar />}
+            {isGM && scene && <VisionEditor />}
+            {blind && (
+              <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2">
+                <p className="cut-sm border-l-2 border-ochre-400 bg-night-900/90 px-4 py-2 text-sm text-vellum-200">
+                  Brouillard : aucun de tes jetons ne voit ici. Attends que le MJ t’en confie un.
+                </p>
+              </div>
+            )}
 
             <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
 

@@ -1,6 +1,8 @@
 import {
+  BrickWall,
   Crosshair,
   Eraser,
+  Lightbulb,
   Maximize,
   MousePointer2,
   PenLine,
@@ -67,6 +69,12 @@ export function Toolbar() {
     ['draw', 'Dessiner', 'D', <PenLine key="d" className="h-[18px] w-[18px]" />, canDraw],
     ['ping', 'Signaler (ou Alt+clic)', 'P', <Radio key="p" className="h-[18px] w-[18px]" />, true],
   ];
+  if (isGM) {
+    tools.push(
+      ['walls', 'Murs & portes', 'W', <BrickWall key="w" className="h-[18px] w-[18px]" />, true],
+      ['lights', 'Lumières', 'L', <Lightbulb key="l" className="h-[18px] w-[18px]" />, true],
+    );
+  }
   const mine = drawings.filter((d) => d.authorId === uid);
 
   return (

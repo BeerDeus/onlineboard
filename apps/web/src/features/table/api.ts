@@ -26,6 +26,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { copyVision, purgeVision } from '@/features/vision/api';
 import { db } from '@/lib/firebase';
 
 type Unsub = () => void;
@@ -116,7 +117,10 @@ export async function createScene(cid: string, input: NewSceneInput): Promise<st
 }
 
 export type ScenePatch = Partial<
-  Pick<Scene, 'name' | 'background' | 'width' | 'height' | 'bgColor' | 'grid' | 'playersCanDraw' | 'sortKey'>
+  Pick<
+    Scene,
+    'name' | 'background' | 'width' | 'height' | 'bgColor' | 'grid' | 'playersCanDraw' | 'vision' | 'sortKey'
+  >
 >;
 
 export function updateScene(cid: string, sid: string, patch: ScenePatch): Promise<void> {
@@ -135,6 +139,7 @@ async function deleteAll(col: ReturnType<typeof collection>): Promise<void> {
 export async function deleteScene(cid: string, sid: string): Promise<void> {
   await deleteAll(tokensCol(cid, sid));
   await deleteAll(drawingsCol(cid, sid));
+  await purgeVision(cid, sid);
   await deleteDoc(sceneRef(cid, sid));
 }
 
@@ -160,6 +165,7 @@ export async function duplicateScene(cid: string, scene: WithId<Scene>): Promise
     }
     await batch.commit();
   }
+  await copyVision(cid, scene.id, ref.id);
   return ref.id;
 }
 

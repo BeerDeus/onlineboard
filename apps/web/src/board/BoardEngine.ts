@@ -4,10 +4,16 @@ import {
   type GridGeometry,
   hexCorners,
   hexToPixel,
+  movementBlocked,
+  nearestWall,
+  normalizeSight,
   pixelToHex,
   snapToGrid,
+  snapWallPoint,
+  type Wall,
+  type WallKind,
 } from '@onlineboard/engine';
-import type { Drawing, Scene, Token, WithId } from '@onlineboard/shared';
+import type { Drawing, LightDoc, Scene, Token, WallDoc, WithId } from '@onlineboard/shared';
 import {
   Application,
   Container,
@@ -20,8 +26,9 @@ import {
 } from 'pixi.js';
 import { C, clamp, hex, TokenSprite } from './TokenSprite';
 import { loadTexture, loadVideoTexture } from './textures';
+import { VisionLayer } from './VisionLayer';
 
-export type Tool = 'select' | 'measure' | 'draw' | 'ping';
+export type Tool = 'select' | 'measure' | 'draw' | 'ping' | 'walls' | 'lights';
 
 export interface Viewer {
   uid: string;
@@ -61,6 +68,14 @@ export interface BoardCallbacks {
   onPing(x: number, y: number): void;
   onDrawEnd(points: number[]): void;
   onCameraChange?(cam: Camera): void;
+  /** Vision (phase 5) */
+  onWallAdd?(w: WallDoc): void;
+  onWallSelect?(id: string | null): void;
+  onDoorToggle?(id: string): void;
+  onLightAdd?(x: number, y: number): void;
+  onLightSelect?(id: string | null): void;
+  onLightMove?(id: string, x: number, y: number): void;
+  onMoveBlocked?(): void;
 }
 
 const MIN_SCALE = 0.08;
@@ -108,9 +123,17 @@ export class BoardEngine {
   private turnId: string | null = null;
   private cursors = new Map<string, Container>();
   private remoteMeasures = new Graphics();
+  private vision: VisionLayer | null = null;
+  private walls: WithId<WallDoc>[] = [];
+  private wallsReady = false;
+  private lights: WithId<LightDoc>[] = [];
+  private visionDirty = true;
+  private wallKind: WallKind = 'wall';
+  private wallStart: { x: number; y: number } | null = null;
+  private lightDrag: { id: string; moved: boolean; x: number; y: number } | null = null;
 
   // Interaction
-  private mode: 'idle' | 'pan' | 'drag' | 'measure' | 'draw' = 'idle';
+  private mode: 'idle' | 'pan' | 'drag' | 'measure' | 'draw' | 'light' = 'idle';
   private panStart = { x: 0, y: 0, wx: 0, wy: 0 };
   private dragToken: TokenSprite | null = null;
   private dragOffset = { x: 0, y: 0 };
@@ -136,7 +159,8 @@ export class BoardEngine {
     // on marque la frame comme a redessiner. Le tick et la boucle de rendu sont exclus.
     const proto = BoardEngine.prototype as unknown as Record<string, unknown>;
     for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key === 'constructor' || key === 'tick' || key === 'renderFrame') continue;
+      if (key === 'constructor' || key === 'tick' || key === 'renderFrame' || key === 'updateVision')
+        continue;
       const fn = proto[key];
       if (typeof fn !== 'function') continue;
       (this as unknown as Record<string, unknown>)[key] = function (this: BoardEngine, ...args: unknown[]) {
@@ -156,6 +180,11 @@ export class BoardEngine {
     const now = performance.now();
     const playing = !!this.bgVideo && !this.bgVideo.paused;
     // Filet de securite : une frame toutes les 250 ms au repos (chargements d'images, etc.)
+    if (this.visionDirty) {
+      this.visionDirty = false;
+      this.updateVision();
+      this.dirty = true;
+    }
     if (this.dirty || playing || now - this.lastRender > 250) {
       this.dirty = false;
       this.lastRender = now;
@@ -189,6 +218,20 @@ export class BoardEngine {
     app.canvas.style.display = 'block';
     app.canvas.style.touchAction = 'none';
 
+    this.vision = new VisionLayer(app.renderer, {
+      onDoorClick: (id) => {
+        if (this.tool === 'select') this.cb.onDoorToggle?.(id);
+      },
+      onLightDown: (id, e) => {
+        if (this.tool !== 'lights') return;
+        this.cb.onLightSelect?.(id);
+        this.vision?.setSelectedLight(id);
+        const l = this.lights.find((x) => x.id === id);
+        const p = this.world.toLocal(e.global);
+        this.mode = 'light';
+        this.lightDrag = { id, moved: false, x: l?.x ?? p.x, y: l?.y ?? p.y };
+      },
+    });
     this.measureLabel.anchor.set(0.5, 1);
     this.fxLayer.addChild(
       this.snapHint,
@@ -202,8 +245,11 @@ export class BoardEngine {
       this.sceneFrame,
       this.sceneLayer,
       this.gridLayer,
+      this.vision.glow,
       this.drawingLayer,
       this.tokenLayer,
+      this.vision.overlay,
+      this.vision.edit,
       this.fxLayer,
       this.cursorLayer,
     );
@@ -225,6 +271,11 @@ export class BoardEngine {
     const onLeave = () => this.cb.onCursor(null);
     const onContext = (e: MouseEvent) => e.preventDefault();
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && this.wallStart) {
+        this.wallStart = null;
+        this.vision?.previewG.clear();
+        this.dirty = true;
+      }
       if (e.code === 'Space' && !isTyping(e)) {
         this.spaceDown = true;
         canvas.style.cursor = 'grab';
@@ -288,6 +339,7 @@ export class BoardEngine {
     this.destroyed = true;
     for (const f of this.cleanup) f();
     this.bgVideo?.pause();
+    this.vision?.destroy();
     if (this.app.renderer) this.app.destroy(true, { children: true });
   }
 
@@ -302,6 +354,52 @@ export class BoardEngine {
     this.tool = t;
     this.cancelInteraction();
     this.app.canvas.style.cursor = t === 'select' ? '' : 'crosshair';
+    this.vision?.setEditing(t === 'walls' || t === 'lights');
+    if (t !== 'walls') this.vision?.setSelectedWall(null);
+    if (t !== 'lights') this.vision?.setSelectedLight(null);
+  }
+
+  setWallKind(k: WallKind) {
+    this.wallKind = k;
+  }
+
+  /** null = murs pas encore charges : le brouillard reste ferme (sinon la memoire d'exploration voit tout). */
+  setWalls(list: WithId<WallDoc>[] | null) {
+    this.walls = list ?? [];
+    this.wallsReady = list !== null;
+    this.visionDirty = true;
+  }
+
+  setLights(list: WithId<LightDoc>[]) {
+    this.lights = list;
+    this.visionDirty = true;
+  }
+
+  selectWall(id: string | null) {
+    this.vision?.setSelectedWall(id);
+  }
+
+  selectLight(id: string | null) {
+    this.vision?.setSelectedLight(id);
+  }
+
+  /** Remise a zero locale de l'exploration (le MJ l'a demandee). */
+  resetExploration() {
+    this.vision?.resetExplored();
+    this.visionDirty = true;
+  }
+
+  /** Un joueur peut-il amener ce jeton ici sans traverser de mur ? */
+  canMoveTo(id: string, x: number, y: number): boolean {
+    if (this.viewer.isGM || !this.scene?.vision) return true;
+    const t = this.tokens.get(id);
+    if (!t) return true;
+    return !movementBlocked({ x: t.data.x, y: t.data.y }, { x, y }, this.walls as unknown as Wall[]);
+  }
+
+  /** Le spectateur voit-il au moins quelque chose (brouillard actif) ? */
+  get visionState(): { active: boolean; hasSight: boolean } {
+    return { active: !!this.vision?.active && !this.viewer.isGM, hasSight: this.vision?.hasSight ?? false };
   }
 
   setDrawColor(color: string) {
@@ -318,6 +416,7 @@ export class BoardEngine {
   setScene(scene: WithId<Scene> | null) {
     const prev = this.scene;
     this.scene = scene;
+    this.visionDirty = true;
     if (!scene) {
       this.clearBackground();
       this.sceneFrame.clear();
@@ -358,6 +457,7 @@ export class BoardEngine {
   }
 
   setTokens(list: WithId<Token>[]) {
+    this.visionDirty = true;
     const seen = new Set<string>();
     const ctx = this.tokenCtx();
     for (const t of list) {
@@ -642,6 +742,48 @@ export class BoardEngine {
       .stroke({ color: C.wax400, width: s });
   }
 
+  private updateVision() {
+    const scene = this.scene;
+    const v = this.vision;
+    if (!v) return;
+    if (!scene) {
+      v.overlay.visible = false;
+      return;
+    }
+    const viewers = [];
+    const tokenLights = [];
+    for (const sprite of this.tokens.values()) {
+      const d = sprite.data;
+      if (d.light) tokenLights.push({ x: sprite.x, y: sprite.y, light: d.light });
+      if (!this.viewer.isGM && d.layer === 'token' && d.ownerIds.includes(this.viewer.uid)) {
+        // Pendant un glisser a travers un mur, la vue reste a la derniere position valide
+        const through = sprite === this.dragToken && !this.canMoveTo(sprite.tokenId, sprite.x, sprite.y);
+        const pos = through ? { x: d.x, y: d.y } : { x: sprite.x, y: sprite.y };
+        viewers.push({ ...pos, sight: normalizeSight(d.sight) });
+      }
+    }
+    v.update({
+      sceneId: scene.id,
+      width: scene.width,
+      height: scene.height,
+      gridSize: scene.grid.size,
+      vision: scene.vision ?? null,
+      walls: this.walls,
+      wallsReady: this.wallsReady,
+      lights: this.lights,
+      viewers,
+      tokenLights,
+      isGM: this.viewer.isGM,
+      uid: this.viewer.uid,
+    });
+    // Jetons hors de vue : caches au joueur (sauf les siens)
+    const fog = !this.viewer.isGM && !!scene.vision?.fog;
+    for (const sprite of this.tokens.values()) {
+      sprite.visible =
+        !fog || sprite.data.ownerIds.includes(this.viewer.uid) || v.isVisible(sprite.x, sprite.y);
+    }
+  }
+
   private tick() {
     // Interpolation des jetons vers leur cible (deplacements distants / reception serveur)
     for (const sprite of this.tokens.values()) {
@@ -650,6 +792,7 @@ export class BoardEngine {
       const dy = sprite.target.y - sprite.y;
       if (dx === 0 && dy === 0) continue;
       this.dirty = true;
+      if (sprite.data.sight || sprite.data.light || this.scene?.vision?.fog) this.visionDirty = true;
       if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) sprite.position.set(sprite.target.x, sprite.target.y);
       else sprite.position.set(sprite.x + dx * 0.3, sprite.y + dy * 0.3);
     }
@@ -693,6 +836,7 @@ export class BoardEngine {
     // Les elements a taille ecran constante (curseurs, mesures) suivent le zoom
     const s = 1 / this.world.scale.x;
     for (const node of this.cursors.values()) node.scale.set(s);
+    this.vision?.setZoom(this.world.scale.x);
     this.cb.onCameraChange?.(this.getCamera());
   }
 
@@ -742,9 +886,63 @@ export class BoardEngine {
       this.cb.onPing(p.x, p.y);
       return;
     }
+    if (this.tool === 'walls' && e.button === 2) {
+      const was = this.wallStart;
+      this.wallStart = null;
+      this.vision?.previewG.clear();
+      if (was) return;
+    }
     if (e.button === 1 || e.button === 2 || this.spaceDown || this.tool === 'select') {
       if (this.tool === 'select' && e.button === 0 && !this.spaceDown) this.select(null);
       this.startPan(e);
+      return;
+    }
+    if (this.tool === 'walls' && e.button === 0) {
+      const q = this.wallPoint(p, e.shiftKey);
+      if (!this.wallStart) {
+        // Une extremite existante demarre un trace (pour prolonger) ; ailleurs sur un mur : selection
+        const onEnd = this.walls.some(
+          (w) =>
+            (Math.abs(w.x1 - q.x) < 0.5 && Math.abs(w.y1 - q.y) < 0.5) ||
+            (Math.abs(w.x2 - q.x) < 0.5 && Math.abs(w.y2 - q.y) < 0.5),
+        );
+        const hit = onEnd ? -1 : nearestWall(p, this.walls, 8 / this.world.scale.x);
+        if (hit >= 0) {
+          const id = this.walls[hit]!.id;
+          this.vision?.setSelectedWall(id);
+          this.cb.onWallSelect?.(id);
+          return;
+        }
+        this.vision?.setSelectedWall(null);
+        this.cb.onWallSelect?.(null);
+        this.wallStart = q;
+        return;
+      }
+      if (Math.hypot(q.x - this.wallStart.x, q.y - this.wallStart.y) < 2) {
+        // Second clic au meme endroit : fin du trace
+        this.wallStart = null;
+        this.vision?.previewG.clear();
+        return;
+      }
+      this.cb.onWallAdd?.({
+        x1: this.wallStart.x,
+        y1: this.wallStart.y,
+        x2: q.x,
+        y2: q.y,
+        kind: this.wallKind,
+        open: false,
+        locked: false,
+      });
+      // Les portes se posent une a une ; les murs s'enchainent
+      this.wallStart = this.wallKind === 'door' || this.wallKind === 'secret' ? null : q;
+      if (!this.wallStart) this.vision?.previewG.clear();
+      return;
+    }
+    if (this.tool === 'lights' && e.button === 0) {
+      const q = this.snap(p);
+      this.vision?.setSelectedLight(null);
+      this.cb.onLightSelect?.(null);
+      this.cb.onLightAdd?.(q.x, q.y);
       return;
     }
     if (this.tool === 'measure') {
@@ -761,6 +959,17 @@ export class BoardEngine {
   private onMove(e: FederatedPointerEvent) {
     if (this.pinch) return;
     const p = this.world.toLocal(e.global);
+    if (this.tool === 'walls' && this.wallStart && this.mode === 'idle') {
+      const q = this.wallPoint(p, e.shiftKey);
+      const s = Math.max(2, (this.scene?.grid.size ?? 70) * 0.05);
+      this.vision?.previewG
+        .clear()
+        .moveTo(this.wallStart.x, this.wallStart.y)
+        .lineTo(q.x, q.y)
+        .stroke({ color: C.vellum50, width: s, alpha: 0.8, cap: 'round' })
+        .circle(q.x, q.y, s * 1.4)
+        .fill({ color: C.vellum50 });
+    }
     switch (this.mode) {
       case 'pan':
         this.world.position.set(
@@ -777,6 +986,7 @@ export class BoardEngine {
         if (!this.dragMoved && Math.hypot(nx - t.x, ny - t.y) < 3) break;
         this.dragMoved = true;
         t.position.set(nx, ny);
+        this.visionDirty = true;
         const snapped = this.snap({ x: nx, y: ny }, t.data.size);
         this.drawSnapHint(snapped, t.radius);
         this.cb.onTokenDrag(t.tokenId, nx, ny);
@@ -790,6 +1000,21 @@ export class BoardEngine {
         this.updateMeasureLabel(this.measureFrom, to);
         this.cb.onCursor({ x: p.x, y: p.y, mx: this.measureFrom.x, my: this.measureFrom.y });
         return;
+      }
+      case 'light': {
+        const d = this.lightDrag;
+        if (!d) break;
+        const q = this.snap(p);
+        if (Math.hypot(q.x - d.x, q.y - d.y) < 1) break;
+        d.moved = true;
+        d.x = q.x;
+        d.y = q.y;
+        const l = this.lights.find((x) => x.id === d.id);
+        if (l) {
+          this.lights = this.lights.map((x) => (x.id === d.id ? { ...x, x: q.x, y: q.y } : x));
+          this.visionDirty = true;
+        }
+        break;
       }
       case 'draw': {
         const lx = this.stroke[this.stroke.length - 2]!;
@@ -814,6 +1039,16 @@ export class BoardEngine {
           const snapped = this.snap({ x: t.x, y: t.y }, t.data.size);
           const x = round1(snapped.x);
           const y = round1(snapped.y);
+          if (!this.canMoveTo(t.tokenId, x, y)) {
+            // Un mur barre le passage : le jeton revient a sa place
+            t.target = { x: t.data.x, y: t.data.y };
+            this.cb.onMoveBlocked?.();
+            this.cb.onTokenDrop(t.tokenId, t.data.x, t.data.y);
+            t.zIndex = t.data.layer === 'object' ? 0 : 10;
+            this.snapHint.clear();
+            this.visionDirty = true;
+            break;
+          }
           t.target = { x, y };
           this.pendingDrops.set(t.tokenId, { x, y, at: Date.now() });
           this.cb.onTokenDrop(t.tokenId, x, y);
@@ -828,6 +1063,12 @@ export class BoardEngine {
         this.measureLabelBg.clear();
         this.measureFrom = null;
         break;
+      case 'light': {
+        const d = this.lightDrag;
+        if (d?.moved) this.cb.onLightMove?.(d.id, round1(d.x), round1(d.y));
+        this.lightDrag = null;
+        break;
+      }
       case 'draw':
         if (this.stroke.length >= 4) this.cb.onDrawEnd(this.stroke);
         this.stroke = [];
@@ -840,8 +1081,16 @@ export class BoardEngine {
     this.app.canvas.style.cursor = this.tool === 'select' ? '' : 'crosshair';
   }
 
+  private wallPoint(p: { x: number; y: number }, free: boolean) {
+    if (free || this.grid.type === 'none') return { x: round1(p.x), y: round1(p.y) };
+    return snapWallPoint(this.grid, p);
+  }
+
   private cancelInteraction() {
     this.mode = 'idle';
+    this.wallStart = null;
+    this.lightDrag = null;
+    this.vision?.previewG.clear();
     this.dragToken = null;
     this.measureG.clear();
     this.measureLabel.text = '';

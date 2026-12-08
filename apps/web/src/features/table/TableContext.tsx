@@ -1,5 +1,14 @@
-import type { CombatState, RuleSystem } from '@onlineboard/engine';
-import type { Actor, Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
+import type { CombatState, RuleSystem, WallKind } from '@onlineboard/engine';
+import type {
+  Actor,
+  Drawing,
+  LightDoc,
+  Scene,
+  TableState,
+  Token,
+  WallDoc,
+  WithId,
+} from '@onlineboard/shared';
 import { createContext, useContext } from 'react';
 import type { BoardEngine, Tool } from '@/board/BoardEngine';
 import type { PresenceEntry } from './realtime';
@@ -40,6 +49,15 @@ export interface TableContextValue {
   openSheet: (actorId: string) => void;
   /** Tracker de combat (phase 4). */
   combat: CombatState;
+  /** Vision (phase 5) */
+  walls: WithId<WallDoc>[];
+  lights: WithId<LightDoc>[];
+  wallKind: WallKind;
+  setWallKind: (k: WallKind) => void;
+  selectedWall: string | null;
+  setSelectedWall: (id: string | null) => void;
+  selectedLight: string | null;
+  setSelectedLight: (id: string | null) => void;
 }
 
 export const TableContext = createContext<TableContextValue | null>(null);
