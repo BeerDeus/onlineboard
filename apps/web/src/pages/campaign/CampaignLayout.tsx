@@ -74,8 +74,8 @@ export function CampaignHub() {
   const cta = c.status === 'live' ? 'Rejoindre la table' : isGM ? 'Préparer la table' : 'Salle d’attente';
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[17rem_1fr] xl:gap-12">
-      <aside className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:gap-12">
+      <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
         <Link
           to="/app"
           className="label-mono inline-flex w-fit items-center gap-1.5 transition-colors hover:text-vellum-100"
@@ -84,7 +84,7 @@ export function CampaignHub() {
         </Link>
         <div className="panel panel-ornate p-1.5 [--cut:18px]">
           <div className="relative">
-            <CampaignCover campaign={c} className="aspect-[4/3] w-full" />
+            <CampaignCover campaign={c} className="aspect-[16/7] w-full lg:aspect-[4/3]" />
             <span className="absolute right-2 bottom-2">
               <Badge tone={STATUS_TONE[c.status]} tilt>
                 {CAMPAIGN_STATUS_LABELS[c.status]}

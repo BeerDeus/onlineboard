@@ -4,9 +4,11 @@ import { RouterProvider } from 'react-router';
 import { Toaster } from 'sonner';
 import { router } from './app/router';
 import { startAuthListener } from './features/auth/store';
+import { startPwa } from './lib/pwa';
 import './styles.css';
 
 startAuthListener();
+startPwa();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -56,6 +56,7 @@ import {
 import { VisionEditor } from '@/features/vision/VisionEditor';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
+import { useIsMobile } from '@/lib/useMediaQuery';
 import { useSubscription } from '@/lib/useSubscription';
 import { Avatar } from '@/ui/Avatar';
 import { Badge } from '@/ui/Badge';
@@ -104,6 +105,9 @@ import { Toolbar } from './Toolbar';
 import { ToolsPanel } from './ToolsPanel';
 
 const TableView3D = lazy(() => import('@/features/three/TableView3D'));
+
+/** Onglets repris dans la barre basse sur telephone (les autres restent dans le panneau). */
+const MOBILE_TABS: SidebarTab[] = ['chat', 'sheets', 'combat', 'journal', 'scenes'];
 
 const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
 const NO_WALLS: WithId<WallDoc>[] = [];
@@ -234,6 +238,7 @@ function TableRoom() {
   const [drawColor, setDrawColor] = useState(me.color);
   const [tab, setTab] = useState<SidebarTab>(isGM ? 'scenes' : 'chat');
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900);
+  const mobile = useIsMobile();
   const [placement, setPlacement] = useState<TokenPlacement>({ layer: 'token', hidden: false });
   const [ending, setEnding] = useState(false);
   const [wallKind, setWallKind] = useState<WallKind>('wall');
@@ -654,9 +659,10 @@ function TableRoom() {
                         : 'text-vellum-300 shadow-[inset_0_0_0_1px_var(--color-night-600)] hover:text-vellum-50',
                     )}
                     title={view3d ? 'Revenir à la carte 2D' : 'Vue 3D inclinée (figurines, décor)'}
+                    aria-label="Vue 3D"
                   >
                     <Box className="h-3.5 w-3.5" />
-                    Vue 3D
+                    <span className="hidden sm:inline">Vue 3D</span>
                   </button>
                 )}
                 <SoundControl />
@@ -698,7 +704,7 @@ function TableRoom() {
                 <button
                   type="button"
                   onClick={() => setSidebarOpen((o) => !o)}
-                  className="p-1.5 text-vellum-300 hover:text-vellum-50"
+                  className="hidden p-1.5 text-vellum-300 hover:text-vellum-50 md:block"
                   aria-label={sidebarOpen ? 'Masquer le panneau' : 'Afficher le panneau'}
                 >
                   {sidebarOpen ? (
@@ -711,7 +717,7 @@ function TableRoom() {
             </header>
 
             <div className="relative flex min-h-0 flex-1">
-              {!view3d && <Toolbar />}
+              {!view3d && !mobile && <Toolbar />}
               <div className="relative min-w-0 flex-1 overflow-hidden">
                 <BoardCanvas
                   callbacks={callbacks}
@@ -790,14 +796,26 @@ function TableRoom() {
                 <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
 
                 {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
-                  <div className="absolute top-3 right-3 bottom-3 flex flex-col">
+                  <div
+                    className={cn(
+                      'absolute flex flex-col',
+                      mobile ? 'inset-x-2 bottom-2 z-20 max-h-[60%]' : 'top-3 right-3 bottom-3',
+                    )}
+                  >
                     <TokenInspector token={selected} onClose={() => ctx.setSelectedId(null)} />
                   </div>
                 )}
               </div>
 
               {sidebarOpen && (
-                <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(22rem,100vw)] flex-col border-l border-night-700 bg-night-900 md:static md:z-auto">
+                <aside
+                  className={cn(
+                    'z-30 flex flex-col border-night-700 bg-night-900',
+                    mobile
+                      ? 'absolute inset-0 w-full'
+                      : 'absolute inset-y-0 right-0 w-[min(22rem,100vw)] border-l md:static md:z-auto',
+                  )}
+                >
                   <nav className="flex shrink-0 border-b border-night-700">
                     {tabs
                       .filter(([, , , show]) => show)
@@ -838,6 +856,48 @@ function TableRoom() {
                 </aside>
               )}
             </div>
+            {mobile && (
+              <nav
+                aria-label="Navigation de la table"
+                className="flex h-14 shrink-0 border-t border-night-700 bg-night-900 pb-[env(safe-area-inset-bottom)]"
+              >
+                {(
+                  [
+                    ['map', 'Carte', <MapIcon key="m" className="h-5 w-5" />],
+                    ...tabs
+                      .filter(([key, , , show]) => show && MOBILE_TABS.includes(key))
+                      .map(([key, label, icon]) => [key, label, icon] as const),
+                  ] as Array<readonly [SidebarTab | 'map', string, ReactNode]>
+                ).map(([key, label, icon]) => {
+                  const active = key === 'map' ? !sidebarOpen : sidebarOpen && tab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => {
+                        if (key === 'map') {
+                          if (!sidebarOpen) engine?.fitScene();
+                          setSidebarOpen(false);
+                          return;
+                        }
+                        setTab(key);
+                        setSidebarOpen(true);
+                      }}
+                      className={cn(
+                        'flex flex-1 flex-col items-center justify-center gap-0.5 font-mono text-[10px] uppercase tracking-wider',
+                        active
+                          ? 'text-vellum-50 shadow-[inset_0_2px_0_var(--color-wax-400)]'
+                          : 'text-vellum-400',
+                      )}
+                    >
+                      {icon}
+                      {label}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
           </div>
           <ConfirmDialog
             open={ending}

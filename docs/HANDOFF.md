@@ -5,7 +5,7 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 
 ## État
 - Phases 0 → 6 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Prochaine : **Phase 7** (finitions).
+- Phase 7.1 (mobile, PWA) faite. Prochaine : **Phase 7.2** (import/export, duplication, modèles communautaires).
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -78,6 +78,7 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - Les tests de règles lancés contre les émulateurs de dev **remplacent les règles** de l'émulateur : ensuite, recharger `firestore.rules` (`curl -X PUT …/emulator/v1/projects/onlineboard-6991f:securityRules` avec `{"rules":{"files":[{"name":"firestore.rules","content":…}]}}`), sinon les écritures de l'appli restent bloquées sans erreur.
 - Jeton déposé sur la carte : il est sélectionné à l'accusé de réception du serveur (après l'instantané local) ; en e2e, attendre cette sélection avant de cliquer un autre jeton.
 - Vue 3D : `window.__table3d` (émulateurs) expose `debug()`, `screenOf(x, y, altitude)` et `screenPosition(id)` pour cliquer dans la scène. Chat : `/r 1d20+4 # Libellé` (le libellé suit `#`).
+- PWA : le service worker n’est enregistré qu’en production hors émulateurs ; pour le tester : `pnpm --filter web build`, `vite preview --port 4173` puis `E2E_PREVIEW=http://localhost:4173 node tests/e2e/13-mobile.cjs`. Changer le nom des caches (`ob-shell-v1`) si la stratégie change.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
 ## Déploiement (automatique sur push)

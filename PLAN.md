@@ -382,6 +382,8 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Macros | Personnelles (propriétaire), lisibles par le MJ pour pouvoir purger la campagne |
 | Scénario | Graphe réservé au MJ (une collection `scenario/{nodeId}`, liens dans le nœud source) ; « Lancer » n'utilise que des écritures déjà autorisées (scène active, lecteurs du journal, chat) |
 | Suppression de campagne | Purge côté client de toutes les sous-collections (bibliothèque, table, journal, outils, scénario, objets, fiches, système, combat) avant le document |
+| PWA | Service worker écrit à la main (`public/sw.js`), actif seulement en production : coquille en réseau d’abord (repli hors ligne sur `/`), fichiers `/assets/` en cache d’abord (160 max) ; aucune donnée Firebase ni fichier de la bibliothèque mis en cache |
+| Mobile | Sous 768 px : barre d’outils MJ masquée, panneaux en plein écran ouverts par une barre de navigation basse (Carte, Chat, Fiches, Combat, Journal, Scènes), inspecteur de jeton en feuille basse |
 
 ## 11. Roadmap
 
@@ -451,7 +453,7 @@ Chaque phase = livrable déployé en prod, utilisable.
 - ✅ *Critère* : un combat joué sur une scène 3D — *vérifié* : `tests/e2e/12-3d.cjs` (MJ + joueur : initiative, déplacements en 3D, montée sur une estrade, jet d’attaque, brouillard)
 
 ### Phase 7 — Finitions
-- [ ] Vue mobile joueur, PWA installable
+- [x] Vue mobile joueur, PWA installable
 - [ ] Import/export campagne, duplication, modèles communautaires
 - [ ] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
 - [ ] Planning de sessions (dates, dispo, rappels), résumé de session, XP

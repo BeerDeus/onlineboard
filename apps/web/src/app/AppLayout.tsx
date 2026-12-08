@@ -1,9 +1,10 @@
-import { LogOut, Search } from 'lucide-react';
+import { Download, LogOut, Search } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { UploadPanel } from '@/features/assets/UploadPanel';
 import { logout, useAuth } from '@/features/auth/store';
 import { CommandPalette, useCommandPalette } from '@/features/command/CommandPalette';
 import { cn } from '@/lib/cn';
+import { usePwa } from '@/lib/pwa';
 import { Avatar } from '@/ui/Avatar';
 import { Logo } from '@/ui/Logo';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/ui/Menu';
@@ -11,6 +12,8 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 export function AppLayout() {
   const user = useAuth((s) => s.user);
   const openPalette = useCommandPalette((s) => s.setOpen);
+  const canInstall = usePwa((s) => !!s.prompt && !s.installed);
+  const install = usePwa((s) => s.install);
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
   return (
     <div className="flex min-h-full flex-col">
@@ -70,6 +73,11 @@ export function AppLayout() {
                 <MenuContent>
                   <MenuLabel>{user.email}</MenuLabel>
                   <MenuSeparator />
+                  {canInstall && (
+                    <MenuItem icon={<Download />} onSelect={() => void install()}>
+                      Installer l’application
+                    </MenuItem>
+                  )}
                   <MenuItem icon={<LogOut />} onSelect={() => logout()}>
                     Se déconnecter
                   </MenuItem>

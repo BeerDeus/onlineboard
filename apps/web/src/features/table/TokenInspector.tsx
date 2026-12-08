@@ -160,7 +160,7 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
   const players = members.filter((m) => m.role === 'player' || m.role === 'cogm');
 
   return (
-    <div className="panel panel-ornate animate-rise flex max-h-full w-80 flex-col [--cut:16px] [--fill:rgb(15_22_20/0.96)]">
+    <div className="panel panel-ornate animate-rise flex max-h-full w-full flex-col sm:w-80 [--cut:16px] [--fill:rgb(15_22_20/0.96)]">
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <span className="hex h-8 w-8 shrink-0 overflow-hidden" style={{ background: token.color }}>
           {token.imageUrl && (
