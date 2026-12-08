@@ -27,6 +27,23 @@ describe('parseChatInput', () => {
       text: 'on se retrouve ce soir',
     });
   });
+  it('tables, pioche, emote', () => {
+    expect(parseChatInput('/table Rencontres des marais')).toEqual({
+      kind: 'table',
+      name: 'Rencontres des marais',
+      secret: false,
+    });
+    expect(parseChatInput('/gt Trésors')).toMatchObject({ kind: 'table', secret: true });
+    expect(parseChatInput('/pioche Tarot des brumes 3')).toEqual({
+      kind: 'card',
+      deck: 'Tarot des brumes',
+      count: 3,
+    });
+    expect(parseChatInput('/pioche Tarot 99')).toMatchObject({ count: 5 });
+    expect(parseChatInput('/pioche Tarot')).toMatchObject({ count: 1, deck: 'Tarot' });
+    expect(parseChatInput('/me dégaine')).toEqual({ kind: 'emote', text: 'dégaine' });
+    expect(parseChatInput('/table')).toMatchObject({ kind: 'error' });
+  });
   it('erreurs et aide', () => {
     expect(parseChatInput('/r')).toMatchObject({ kind: 'error' });
     expect(parseChatInput('/w Alice')).toMatchObject({ kind: 'error' });

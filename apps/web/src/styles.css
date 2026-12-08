@@ -217,3 +217,8 @@
     animation: none;
   }
 }
+
+/* A la table, les notifications passent au-dessus de la barre rapide */
+body:has([role="toolbar"][aria-label="Barre rapide"]) [data-sonner-toaster][data-y-position="bottom"] {
+  --offset-bottom: 76px !important;
+}

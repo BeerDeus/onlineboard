@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { useActors } from '@/features/characters/hooks';
 import { sendRoll } from '@/features/table/api';
+import { drawFromTable } from '@/features/tools/commands';
+import { useCommandContext } from '@/features/tools/hooks';
 import { errorMessage } from '@/lib/errors';
 import { useSubscription } from '@/lib/useSubscription';
 import { subscribeJournal, subscribeJournalSecret } from './api';
@@ -37,8 +39,16 @@ export function useMentionIndex(journal: WithId<JournalEntry>[]) {
 /** Jet lance depuis un document : publie dans le chat de la table. */
 export function useJournalRoll(title: string) {
   const { campaign, me } = useCampaignContext();
+  const ctx = useCommandContext({ uid: me.id, name: me.displayName, color: me.color });
   return useCallback(
     (expression: string, label: string) => {
+      const table = /^table\s*:\s*(.+)$/i.exec(expression)?.[1];
+      if (table) {
+        drawFromTable(ctx, table)
+          .then((d) => toast.message(`${d.table} : ${d.text}`, { description: 'Tirage publié dans le chat' }))
+          .catch((e) => toast.error(errorMessage(e)));
+        return;
+      }
       sendRoll(
         campaign.id,
         { uid: me.id, name: me.displayName, color: me.color },
@@ -50,6 +60,6 @@ export function useJournalRoll(title: string) {
         )
         .catch((e) => toast.error(errorMessage(e)));
     },
-    [campaign.id, me, title],
+    [campaign.id, me, title, ctx],
   );
 }

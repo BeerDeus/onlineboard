@@ -151,9 +151,14 @@ export interface ChatMessage {
   authorId: string;
   authorName: string;
   color: string;
-  kind: 'text' | 'roll' | 'system';
+  /** draw : tirage de table ; card : carte jouee / montree. */
+  kind: 'text' | 'roll' | 'system' | 'draw' | 'card';
   text: string;
   roll: ChatRoll | null;
+  /** Titre (nom de la table, du paquet) pour draw / card. */
+  title?: string;
+  /** Image (carte) pour card. */
+  imageUrl?: string | null;
   /** ['*'] = public ; sinon uid autorises (auteur inclus). */
   visibleTo: string[];
   /** Destinataires affiches (chuchotement / jet secret). */

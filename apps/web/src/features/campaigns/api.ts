@@ -27,6 +27,7 @@ import type { SessionUser } from '@/features/auth/store';
 import { purgeJournal } from '@/features/journal/api';
 import { purgeTable } from '@/features/table/api';
 import { writeRealtimeKey } from '@/features/table/realtime';
+import { purgeTools } from '@/features/tools/api';
 import { db } from '@/lib/firebase';
 
 export const MEMBER_COLORS = [
@@ -179,6 +180,7 @@ export async function deleteCampaign(cid: string): Promise<void> {
   await purgeLibrary(cid);
   await purgeTable(cid);
   await purgeJournal(cid);
+  await purgeTools(cid);
   const [members, invites] = await Promise.all([
     getDocs(membersCol(cid)),
     getDocs(collection(db, 'campaigns', cid, 'invites')),

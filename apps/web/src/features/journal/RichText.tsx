@@ -1,5 +1,5 @@
 import { type Inline, parseRich, type RichBlock } from '@onlineboard/engine';
-import { Dices, EyeOff, Sparkles } from 'lucide-react';
+import { Dices, EyeOff, Sparkles, Table2 } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -44,7 +44,9 @@ function renderInline(nodes: Inline[], a: RichTextActions, key = ''): ReactNode[
             {renderInline(n.c, a, `${k}-`)}
           </a>
         );
-      case 'roll':
+      case 'roll': {
+        const table = /^table\s*:\s*(.+)$/i.exec(n.expr)?.[1]?.trim();
+        const label = table && n.label === n.expr ? table : n.label;
         return (
           <button
             key={k}
@@ -54,13 +56,14 @@ function renderInline(nodes: Inline[], a: RichTextActions, key = ''): ReactNode[
               e.stopPropagation();
               a.onRoll?.(n.expr, n.label);
             }}
-            title={`Lancer ${n.expr}`}
+            title={table ? `Tirer dans la table ${table}` : `Lancer ${n.expr}`}
             className="cut-sm mx-0.5 inline-flex translate-y-[-1px] items-center gap-1 bg-wax-500/15 px-1.5 py-px align-middle font-mono text-[12px] text-wax-300 shadow-[inset_0_0_0_1px_rgb(236_106_74/0.45)] hover:bg-wax-500/30 disabled:cursor-default disabled:hover:bg-wax-500/15"
           >
-            <Dices className="h-3 w-3" />
-            {n.label}
+            {table ? <Table2 className="h-3 w-3" /> : <Dices className="h-3 w-3" />}
+            {label}
           </button>
         );
+      }
       case 'mention': {
         const known = a.knownNames?.has(n.name.toLowerCase()) ?? false;
         return (

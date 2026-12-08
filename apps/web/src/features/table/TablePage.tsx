@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronLeft,
   Eye,
+  Layers,
   Map as MapIcon,
   MessageSquare,
   PanelRightClose,
@@ -49,6 +50,7 @@ import { BoardCanvas } from './BoardCanvas';
 import { CharactersPanel } from './CharactersPanel';
 import { ChatPanel } from './ChatPanel';
 import { CombatPanel } from './CombatPanel';
+import { Hotbar } from './Hotbar';
 import { JournalPanel } from './JournalPanel';
 import { PlayersPanel } from './PlayersPanel';
 import {
@@ -71,6 +73,7 @@ import { type SidebarTab, TableContext, type TableContextValue } from './TableCo
 import { TokenInspector } from './TokenInspector';
 import { placeAssetToken, type TokenPlacement, TokensPanel } from './TokensPanel';
 import { Toolbar } from './Toolbar';
+import { ToolsPanel } from './ToolsPanel';
 
 const EMPTY_STATE: TableState = { activeSceneId: null, forcedView: null };
 
@@ -417,6 +420,7 @@ function TableRoom() {
     ['sheets', 'Fiches', <ScrollText key="f" className="h-4 w-4" />, true],
     ['journal', 'Journal', <BookOpen key="j" className="h-4 w-4" />, true],
     ['combat', 'Combat', <Swords key="k" className="h-4 w-4" />, true],
+    ['tools', 'Tirages', <Layers key="o" className="h-4 w-4" />, true],
     ['scenes', 'Scènes', <MapIcon key="s" className="h-4 w-4" />, isGM],
     ['tokens', 'Jetons', <Shapes key="t" className="h-4 w-4" />, isGM],
     ['players', 'Joueurs', <Users key="p" className="h-4 w-4" />, true],
@@ -567,6 +571,8 @@ function TableRoom() {
               </div>
             )}
 
+            {scene && <Hotbar />}
+
             <ShowcaseOverlay cid={cid} showcase={state.showcase} isGM={isGM} />
 
             {selected && (isGM || selected.ownerIds.includes(uid) || selected.showName) && (
@@ -605,6 +611,7 @@ function TableRoom() {
                 {tab === 'sheets' && <CharactersPanel actors={actors} system={system} onOpen={openSheet} />}
                 {tab === 'journal' && <JournalPanel />}
                 {tab === 'combat' && <CombatPanel />}
+                {tab === 'tools' && <ToolsPanel />}
                 {tab === 'scenes' && isGM && <ScenesPanel />}
                 {tab === 'tokens' && isGM && (
                   <TokensPanel placement={placement} setPlacement={setPlacement} />

@@ -566,6 +566,108 @@ service cloud.firestore {
         allow update: if isGM(cid) && validItem(incoming()) && incoming().createdAt == existing().createdAt;
       }
 
+      // ---------- rollTables : tables aleatoires ----------
+      // Le MJ ecrit ; les joueurs lisent (et tirent localement) les tables publiques.
+      match /rollTables/{tableId} {
+        function validTable(d) {
+          return d.keys().hasOnly(['name', 'formula', 'start', 'rows', 'public', 'folder', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && isStrOrNull(d.formula, 200)
+            && d.start is int
+            && d.rows is list && d.rows.size() <= 500
+            && d.public is bool
+            && isStr(d.folder, 0, 60)
+            && isNowTs(d.updatedAt);
+        }
+        allow read: if isGM(cid) || (isMember(cid) && resource.data.public == true);
+        allow create, update: if isGM(cid) && validTable(incoming());
+        allow delete: if isGM(cid);
+      }
+
+      // ---------- decks : paquets de cartes ----------
+      // Aucun ordre stocke : la carte est tiree au hasard dans (cardIds - drawn) au moment de piocher.
+      // Un joueur pioche dans un paquet public (drawn grandit, les cartes arrivent dans SA main)
+      // et defausse depuis sa main (discard grandit, les cartes quittent sa main), dans le meme lot.
+      match /decks/{deckId} {
+        function validDeck(d) {
+          return d.keys().hasOnly(['name', 'cards', 'cardIds', 'drawn', 'discard', 'public', 'backUrl', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && d.cards is list && d.cards.size() <= 300
+            && d.cardIds is list && d.cardIds.size() == d.cards.size()
+            && d.drawn is list && d.drawn.size() <= 300 && d.cardIds.hasAll(d.drawn)
+            && d.discard is list && d.drawn.hasAll(d.discard)
+            && d.public is bool
+            && isStrOrNull(d.backUrl, 2048)
+            && isNowTs(d.updatedAt);
+        }
+        function handPath(uid) {
+          return /databases/$(database)/documents/campaigns/$(cid)/decks/$(deckId)/hands/$(uid);
+        }
+        function newIds(field) {
+          return incoming()[field].toSet().difference(existing()[field].toSet());
+        }
+        function playerDraw() {
+          return existing().public == true
+            && changedOnly(['drawn', 'updatedAt'])
+            && incoming().drawn.hasAll(existing().drawn)
+            && incoming().drawn.size() == incoming().drawn.toSet().size()
+            && newIds('drawn').size() >= 1 && newIds('drawn').size() <= 5
+            && newIds('drawn').difference(getAfter(handPath(me())).data.cards.toSet()).size() == 0;
+        }
+        function playerDiscard() {
+          return changedOnly(['discard', 'updatedAt'])
+            && incoming().discard.hasAll(existing().discard)
+            && incoming().discard.size() == incoming().discard.toSet().size()
+            && newIds('discard').size() >= 1 && newIds('discard').size() <= 5
+            && newIds('discard').difference(get(handPath(me())).data.cards.toSet()).size() == 0
+            && newIds('discard').intersection(getAfter(handPath(me())).data.cards.toSet()).size() == 0;
+        }
+        allow read: if isMember(cid);
+        allow create: if isGM(cid) && validDeck(incoming());
+        allow update: if validDeck(incoming())
+          && (isGM(cid) || (isMember(cid) && myRole(cid) == 'player' && (playerDraw() || playerDiscard())));
+        allow delete: if isGM(cid);
+
+        match /hands/{uid} {
+          function deckPath() { return /databases/$(database)/documents/campaigns/$(cid)/decks/$(deckId); }
+          function before() { return resource == null ? [] : resource.data.cards; }
+          function validHand(d) {
+            return d.keys().hasOnly(['cards']) && d.cards is list && d.cards.size() <= 60
+              && d.cards.size() == d.cards.toSet().size()
+              && getAfter(deckPath()).data.drawn.hasAll(d.cards);
+          }
+          // Cartes ajoutees : fraichement piochees (absentes de la pioche sortie avant ce lot).
+          // Cartes retirees : parties a la defausse dans ce lot.
+          function ownerChange() {
+            let added = incoming().cards.toSet().difference(before().toSet());
+            let removed = before().toSet().difference(incoming().cards.toSet());
+            return uid == me()
+              && added.intersection(get(deckPath()).data.drawn.toSet()).size() == 0
+              && removed.difference(getAfter(deckPath()).data.discard.toSet()).size() == 0;
+          }
+          allow read: if isGM(cid) || (isMember(cid) && uid == me());
+          allow create, update: if validHand(incoming()) && (isGM(cid) || (isMember(cid) && ownerChange()));
+          allow delete: if isGM(cid);
+        }
+      }
+
+      // ---------- macros : barre rapide personnelle ----------
+      match /macros/{macroId} {
+        function validMacro(d) {
+          return d.keys().hasOnly(['ownerId', 'name', 'command', 'slot', 'createdAt'])
+            && d.ownerId == me()
+            && isStr(d.name, 1, 40)
+            && isStr(d.command, 1, 500)
+            && (d.slot == null || (d.slot is int && d.slot >= 0 && d.slot <= 9))
+            && d.createdAt is timestamp;
+        }
+        // Le MJ peut les lire / supprimer (purge de la campagne) ; ce ne sont pas des secrets.
+        allow read, delete: if isGM(cid) || (isMember(cid) && resource.data.ownerId == me());
+        allow create: if isMember(cid) && validMacro(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isMember(cid) && existing().ownerId == me() && validMacro(incoming())
+          && incoming().createdAt == existing().createdAt;
+      }
+
       // ---------- journal : pages, aides de jeu, notes de joueurs ----------
       // `content` est toujours la version publiee : les sections secretes non revelees
       // vivent dans private/gm, que seul le MJ lit.
@@ -622,11 +724,13 @@ service cloud.firestore {
       match /chat/{messageId} {
         function validMessage(d) {
           return d.keys().hasOnly(['authorId', 'authorName', 'color', 'kind', 'text', 'roll', 'visibleTo',
-                                   'whisperNames', 'createdAt'])
+                                   'whisperNames', 'createdAt', 'title', 'imageUrl'])
             && d.authorId == me()
             && isStr(d.authorName, 1, 60)
             && isColor(d.color)
-            && d.kind in ['text', 'roll', 'system']
+            && d.kind in ['text', 'roll', 'system', 'draw', 'card']
+            && isStr(d.get('title', ''), 0, 120)
+            && isStrOrNull(d.get('imageUrl', null), 2048)
             && isStr(d.text, 0, 2000)
             && (d.roll == null || (d.roll is map && d.roll.size() <= 5))
             && d.visibleTo is list && d.visibleTo.size() >= 1 && d.visibleTo.size() <= 60

@@ -1,15 +1,17 @@
 import { DiceError } from '@onlineboard/engine';
 import { type ChatMessage, type ChatRoll, GM_ROLES, type WithId } from '@onlineboard/shared';
-import { EyeOff, Send, Trash2 } from 'lucide-react';
+import { EyeOff, Layers, Send, Table2, Trash2 } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { CommandError, runCommand } from '@/features/tools/commands';
+import { useCommandContext } from '@/features/tools/hooks';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { useSubscription } from '@/lib/useSubscription';
 import { Button } from '@/ui/Button';
-import { type Audience, deleteMessage, PUBLIC, sendRoll, sendText, subscribeChat } from './api';
-import { CHAT_HELP, findMemberByName, parseChatInput } from './chatCommands';
+import { type Audience, deleteMessage, PUBLIC, sendRoll, subscribeChat } from './api';
+import { CHAT_HELP } from './chatCommands';
 import { useTable } from './TableContext';
 
 const DICE = [4, 6, 8, 10, 12, 20, 100];
@@ -131,6 +133,15 @@ function MessageItem({
   fresh: boolean;
 }) {
   const isPrivate = !m.visibleTo.includes('*');
+  if (m.title === 'emote' && m.kind === 'text') {
+    return (
+      <li className="group relative px-4 py-2 text-center">
+        <p className="font-display text-sm text-vellum-200 italic">
+          <span style={{ color: m.color }}>{m.authorName}</span> {m.text}
+        </p>
+      </li>
+    );
+  }
   if (m.kind === 'system') {
     return (
       <li className="px-4 py-2 text-center">
@@ -154,7 +165,22 @@ function MessageItem({
         )}
         <span className="ml-auto shrink-0 font-mono text-[10px] text-vellum-400">{timeOf(m)}</span>
       </div>
-      {m.kind === 'roll' && m.roll ? (
+      {m.kind === 'draw' || m.kind === 'card' ? (
+        <div className="panel mt-1.5 flex gap-3 p-3 [--cut:10px] [--edge:var(--color-lapis-400)]">
+          {m.kind === 'card' && m.imageUrl && (
+            <img src={m.imageUrl} alt="" className="h-20 w-14 shrink-0 object-cover" loading="lazy" />
+          )}
+          <div className="min-w-0">
+            <p className="label-mono flex items-center gap-1.5 text-[10px] text-lapis-400">
+              {m.kind === 'card' ? <Layers className="h-3 w-3" /> : <Table2 className="h-3 w-3" />}
+              {m.title}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap text-vellum-50 first-line:font-display first-line:text-base">
+              {m.text}
+            </p>
+          </div>
+        </div>
+      ) : m.kind === 'roll' && m.roll ? (
         <>
           {m.text && <p className="mt-1 text-sm text-vellum-300">{m.text}</p>}
           <RollCard roll={m.roll} animate={fresh} />
@@ -192,6 +218,7 @@ export function ChatPanel() {
   const mountedAt = useRef(Date.now());
 
   const author = { uid, name: myName, color: myColor };
+  const commandCtx = useCommandContext(author);
   const gmIds = useMemo(() => members.filter((m) => GM_ROLES.includes(m.role)).map((m) => m.id), [members]);
   const secretAudience: Audience = { visibleTo: gmIds, whisperNames: ['MJ'] };
 
@@ -211,33 +238,14 @@ export function ChatPanel() {
   }
 
   async function submit() {
-    const cmd = parseChatInput(input);
-    if (cmd.kind === 'error') {
-      if (input.trim()) toast.error(cmd.message);
-      return;
-    }
-    if (cmd.kind === 'help') {
-      setShowHelp(true);
-      setInput('');
-      return;
-    }
+    if (!input.trim()) return;
     setBusy(true);
     try {
-      if (cmd.kind === 'text') await sendText(cid, author, cmd.text);
-      else if (cmd.kind === 'roll')
-        await sendRoll(cid, author, cmd.expression, cmd.label, cmd.secret ? secretAudience : PUBLIC);
-      else if (cmd.kind === 'whisper') {
-        const target = findMemberByName(members, cmd.target);
-        if (!target) {
-          toast.error(`Personne ne s’appelle « ${cmd.target} » à cette table.`);
-          return;
-        }
-        await sendText(cid, author, cmd.text, { visibleTo: [target.id], whisperNames: [target.displayName] });
-      }
+      if ((await runCommand(input, commandCtx)) === 'help') setShowHelp(true);
       setInput('');
       stick.current = true;
     } catch (e) {
-      toast.error(e instanceof DiceError ? e.message : errorMessage(e));
+      toast.error(e instanceof CommandError ? e.message : errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -345,7 +353,7 @@ export function ChatPanel() {
             onKeyDown={onKeyDown}
             rows={input.includes('\n') ? 3 : 1}
             maxLength={2000}
-            placeholder="Message, /r 1d20+5, /w Nom…"
+            placeholder="Message, /r 1d20+5, /table Nom…"
             aria-label="Message"
             className="max-h-32 min-h-10 flex-1 resize-none bg-night-950/60 px-3 py-2.5 text-sm text-vellum-50 shadow-[inset_0_-1px_0_var(--color-night-600)] outline-none placeholder:text-vellum-400/60 focus:shadow-[inset_0_-2px_0_var(--color-wax-400)]"
           />

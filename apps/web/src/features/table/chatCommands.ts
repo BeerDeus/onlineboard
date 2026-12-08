@@ -2,6 +2,9 @@ export type ChatCommand =
   | { kind: 'text'; text: string }
   | { kind: 'roll'; expression: string; label: string; secret: boolean }
   | { kind: 'whisper'; target: string; text: string }
+  | { kind: 'table'; name: string; secret: boolean }
+  | { kind: 'card'; deck: string; count: number }
+  | { kind: 'emote'; text: string }
   | { kind: 'help' }
   | { kind: 'error'; message: string };
 
@@ -9,6 +12,9 @@ export const CHAT_HELP = [
   ['/r 1d20+5 # Attaque', 'Lancer des dés (libellé optionnel après #)'],
   ['/gr 2d6', 'Jet secret, visible par toi et le MJ'],
   ['/w Nom message', 'Chuchoter à un membre'],
+  ['/table Nom', 'Tirer dans une table aléatoire (/gt : en secret)'],
+  ['/pioche Paquet 2', 'Piocher des cartes dans sa main'],
+  ['/me salue la foule', 'Action de ton personnage'],
   ['/aide', 'Afficher cette aide'],
 ] as const;
 
@@ -34,6 +40,20 @@ export function parseChatInput(raw: string): ChatCommand {
     const [target, ...words] = restParts;
     if (!target || !words.length) return { kind: 'error', message: 'Usage : /w Nom message' };
     return { kind: 'whisper', target, text: words.join(' ') };
+  }
+  if (cmd === 'table' || cmd === 't' || cmd === 'gt' || cmd === 'gtable') {
+    if (!rest) return { kind: 'error', message: 'Usage : /table Nom de la table' };
+    return { kind: 'table', name: rest, secret: cmd === 'gt' || cmd === 'gtable' };
+  }
+  if (cmd === 'pioche' || cmd === 'draw') {
+    const m = /^(.*?)(?:\s+(\d+))?$/.exec(rest);
+    const deck = m?.[1]?.trim() ?? '';
+    if (!deck) return { kind: 'error', message: 'Usage : /pioche Paquet [nombre]' };
+    return { kind: 'card', deck, count: Math.min(5, Math.max(1, Number(m?.[2] ?? 1))) };
+  }
+  if (cmd === 'me' || cmd === 'em') {
+    if (!rest) return { kind: 'error', message: 'Usage : /me action' };
+    return { kind: 'emote', text: rest };
   }
   if (cmd === 'aide' || cmd === 'help' || cmd === '?') return { kind: 'help' };
   return { kind: 'error', message: `Commande inconnue : /${head}. Tape /aide.` };
