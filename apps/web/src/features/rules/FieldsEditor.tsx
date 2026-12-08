@@ -90,13 +90,25 @@ export function newField(type: FieldType, taken: string[]): FieldDef {
   }
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** Libellé + contrôle. `group` : plusieurs contrôles (chacun porte alors son propre nom accessible). */
+function Row({
+  label,
+  hint,
+  group,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  group?: boolean;
+  children: ReactNode;
+}) {
+  const Tag = group ? 'div' : 'label';
   return (
-    <div className="flex flex-col gap-1.5">
+    <Tag className="flex flex-col gap-1.5">
       <span className="label-mono text-[10px]">{label}</span>
       {children}
       {hint && <span className="text-[11px] text-vellum-400">{hint}</span>}
-    </div>
+    </Tag>
   );
 }
 
@@ -254,7 +266,11 @@ function FieldForm({
       )}
 
       {field.type === 'select' && (
-        <Row label="Options" hint="Une valeur numérique (ex. « 2 ») devient utilisable dans les formules.">
+        <Row
+          label="Options"
+          group
+          hint="Une valeur numérique (ex. « 2 ») devient utilisable dans les formules."
+        >
           <div className="flex flex-col gap-1.5">
             {field.options.map((o, i) => (
               <div key={i} className="flex items-center gap-2">
@@ -268,6 +284,7 @@ function FieldForm({
                 />
                 <Input
                   value={o.label}
+                  aria-label={`Option ${i + 1}`}
                   className="h-9"
                   onChange={(e) => {
                     const label = e.target.value;
@@ -363,12 +380,13 @@ function FieldForm({
 
       {field.type === 'list' && (
         <>
-          <Row label="Colonnes">
+          <Row label="Colonnes" group>
             <div className="flex flex-col gap-1.5">
               {field.columns.map((c, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Input
                     value={c.label}
+                    aria-label={`Nom de la colonne ${i + 1}`}
                     className="h-9"
                     onChange={(e) => {
                       const label = e.target.value;
@@ -390,6 +408,7 @@ function FieldForm({
                   />
                   <Select
                     value={c.type}
+                    aria-label={`Type de la colonne ${i + 1}`}
                     className="h-9 w-32"
                     onChange={(e) =>
                       set({

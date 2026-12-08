@@ -1,0 +1,53 @@
+name: E2E
+
+# Non bloquant : lancement manuel ou hebdomadaire. Rejoue tous les scenarios Playwright
+# contre les emulateurs Firebase et publie les captures.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Prefixes des scenarios (ex. "02 14"), vide = tous'
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 3 * * 1"
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright (Chromium)
+        run: |
+          npm install -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+      - name: Scenarios
+        env:
+          SHOTS_DIR: ${{ runner.temp }}/shots
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          [[ "$ONLY" =~ ^[0-9\ ]*$ ]] || { echo "Prefixes invalides"; exit 1; }
+          pnpm exec firebase emulators:exec --only auth,firestore,storage,database \
+            --project onlineboard-6991f "bash tests/e2e/ci.sh $ONLY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots
+          path: ${{ runner.temp }}/shots
+          retention-days: 7

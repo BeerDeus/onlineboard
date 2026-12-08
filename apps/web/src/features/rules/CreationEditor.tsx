@@ -56,7 +56,7 @@ function FieldChecklist({
             onClick={() => onToggle(f.id)}
             className={cn(
               'px-2 py-1 text-xs transition-colors',
-              on ? 'bg-wax-500 text-vellum-50' : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
+              on ? 'bg-wax-600 text-vellum-50' : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
             )}
           >
             {f.label}

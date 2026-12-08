@@ -61,6 +61,8 @@ export class TokenSprite extends Container {
   });
   private sprite: Sprite | null = null;
   private imageUrl: string | null = null;
+  /** Empreinte de l'apparence : un simple deplacement ne redessine rien. */
+  private visualKey = '';
   private selected = false;
   private turn = false;
   private readonly turnRing = new Graphics();
@@ -134,6 +136,27 @@ export class TokenSprite extends Container {
   update(token: WithId<Token>, ctx: TokenRenderContext) {
     this.data = token;
     this.ctx = ctx;
+    // Les textes Pixi regenerent leur texture a chaque changement de style : on ne redessine
+    // que si l'apparence change (pas pour x/y, altitude, vision ou horodatages).
+    const key = JSON.stringify([
+      token.name,
+      token.imageUrl,
+      token.size,
+      token.rotation,
+      token.layer,
+      token.hidden,
+      token.locked,
+      token.ownerIds,
+      token.color,
+      token.showName,
+      token.bar,
+      token.conditions,
+      ctx.gridSize,
+      ctx.isGM,
+      ctx.uid,
+    ]);
+    if (key === this.visualKey) return;
+    this.visualKey = key;
     const r = this.radius;
     const isObject = token.layer === 'object';
 

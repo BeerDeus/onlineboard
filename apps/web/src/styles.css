@@ -28,7 +28,7 @@
   --color-vellum-100: #ebe2cd;
   --color-vellum-200: #d6cab0;
   --color-vellum-300: #b3a990;
-  --color-vellum-400: #8b8471;
+  --color-vellum-400: #9c9583;
 
   --color-wax-300: #f39a7d;
   --color-wax-400: #ec6a4a;
@@ -41,7 +41,7 @@
 
   --color-lapis-400: #8ea6e6;
   --color-ochre-400: #e2b65c;
-  --color-crimson-500: #e0475f;
+  --color-crimson-500: #ec6a7c;
 
   --ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1.2);
 }

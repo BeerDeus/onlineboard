@@ -8,7 +8,7 @@ type Size = 'sm' | 'md' | 'lg' | 'icon';
 const VARIANTS: Record<Variant, string> = {
   // Cire a cacheter : aplat vermillon, ombre interne "pressee"
   primary:
-    'cut-sm bg-wax-500 text-vellum-50 font-semibold shadow-[inset_0_-3px_0_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-wax-400 active:translate-y-px active:shadow-[inset_0_-1px_0_rgb(0_0_0/0.28)]',
+    'cut-sm bg-wax-600 text-vellum-50 font-semibold shadow-[inset_0_-3px_0_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-wax-500 active:translate-y-px active:shadow-[inset_0_-1px_0_rgb(0_0_0/0.28)]',
   secondary:
     'cut-sm bg-night-800 text-vellum-100 shadow-[inset_0_0_0_1px_var(--color-night-600)] hover:bg-night-700 hover:shadow-[inset_0_0_0_1px_var(--color-vellum-400)]',
   outline:

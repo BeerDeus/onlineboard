@@ -32,8 +32,10 @@ function Ledger({ rows }: { rows: Array<[string, string]> }) {
     <dl className="flex flex-col gap-2.5 text-sm">
       {rows.map(([k, v]) => (
         <div key={k} className="flex items-baseline gap-2">
-          <dt className="text-vellum-400">{k}</dt>
-          <span className="mb-1 flex-1 border-b border-dotted border-night-600" />
+          <dt className="flex flex-1 items-baseline gap-2 text-vellum-400">
+            {k}
+            <span aria-hidden className="mb-1 flex-1 border-b border-dotted border-night-600" />
+          </dt>
           <dd className="font-mono text-[13px] text-vellum-100">{v}</dd>
         </div>
       ))}
@@ -96,7 +98,7 @@ export function Overview() {
                       Ouvrir <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
                   ) : (
-                    <span className="label-mono text-night-500">{w.phase}</span>
+                    <span className="label-mono">{w.phase}</span>
                   )}
                 </>
               );

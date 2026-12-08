@@ -321,7 +321,7 @@ export function TokenInspector({ token, onClose }: { token: WithId<Token>; onClo
                     className={cn(
                       'h-8 min-w-9 px-2 font-mono text-xs',
                       token.size === s
-                        ? 'bg-wax-500 text-vellum-50'
+                        ? 'bg-wax-600 text-vellum-50'
                         : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
                     )}
                   >

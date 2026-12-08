@@ -23,6 +23,17 @@ const firebaseConfig = {
 const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
 
 export const app = initializeApp(firebaseConfig);
+
+// App Check (reCAPTCHA Enterprise) : actif seulement si une clé de site est fournie au build.
+// Chargé avant les autres services pour que leurs premières requêtes portent déjà le jeton.
+const appCheckKey = import.meta.env.VITE_APPCHECK_SITE_KEY;
+if (appCheckKey && !useEmulators) {
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
 export const auth = getAuth(app);
 auth.languageCode = 'fr';
 

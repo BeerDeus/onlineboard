@@ -205,7 +205,7 @@ function NowPlaying({ id }: { id: string }) {
             run(c.playing ? pauseChannel(cid, id, st?.position ?? c.offset) : resumeChannel(cid, id))
           }
           aria-label={c.playing ? `Pause ${c.name}` : `Reprendre ${c.name}`}
-          className="flex h-7 w-7 shrink-0 items-center justify-center bg-wax-500 text-vellum-50 hover:bg-wax-400"
+          className="flex h-7 w-7 shrink-0 items-center justify-center bg-wax-600 text-vellum-50 hover:bg-wax-500"
         >
           {c.playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         </button>

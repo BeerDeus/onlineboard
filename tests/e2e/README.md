@@ -24,6 +24,10 @@ node tests/e2e/11-automation.cjs # regions, pieges, declencheurs de porte, scrip
 node tests/e2e/12-3d.cjs         # modeles 3D (vignettes, viewer), figurines, decor 3D, combat en 3D
 node tests/e2e/13-mobile.cjs     # vue mobile (debordements, navigation basse, chat), manifeste ; E2E_PREVIEW=http://localhost:4173 verifie le service worker sur `vite preview`
 node tests/e2e/14-transfer.cjs   # export JSON, duplication, modele communautaire, import d'archive (fichiers recopies)
+node tests/e2e/15-a11y.cjs       # audit axe-core WCAG 2.1 A/AA (A11Y_REPORT=1 liste aussi les mineures)
+node tests/e2e/16-perf.cjs       # profil du plateau (300 jetons, 400 murs, 40 lumieres) ; PERF_FRAME_P95 = seuil en ms
 ```
 
 Captures : `$SHOTS_DIR` (par défaut `<tmp>/onlineboard-shots`). Chaque script affiche `Console errors: none` en cas de succès.
+
+Tout lancer : `node tests/e2e/run-all.cjs` (ou `node tests/e2e/run-all.cjs 02 14` pour certains scénarios). En CI : workflow **E2E** (manuel ou hebdomadaire, non bloquant), captures en artefact `e2e-shots`.

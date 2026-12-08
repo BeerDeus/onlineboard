@@ -5,7 +5,7 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 
 ## État
 - Phases 0 → 6 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Phases 7.1 (mobile, PWA) et 7.2 (import/export, duplication, modèles communautaires) faites. Prochaine : **Phase 7.3** (App Check, perf, accessibilité, e2e).
+- Phases 7.1 (mobile, PWA), 7.2 (import/export, duplication, modèles) et 7.3 (App Check prêt, perf, accessibilité, e2e en CI) faites. Prochaine : **Phase 7.4** (planning de sessions, résumé, XP).
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -81,6 +81,7 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - Vue 3D : `window.__table3d` (émulateurs) expose `debug()`, `screenOf(x, y, altitude)` et `screenPosition(id)` pour cliquer dans la scène. Chat : `/r 1d20+4 # Libellé` (le libellé suit `#`).
 - PWA : le service worker n’est enregistré qu’en production hors émulateurs ; pour le tester : `pnpm --filter web build`, `vite preview --port 4173` puis `E2E_PREVIEW=http://localhost:4173 node tests/e2e/13-mobile.cjs`. Changer le nom des caches (`ob-shell-v1`) si la stratégie change.
 - Import/export : logique pure dans `packages/engine/src/transfer.ts` (format, manifeste de fichiers, préparation des documents). Toute nouvelle collection de campagne doit être ajoutée à `ARCHIVE_COLLECTIONS` (et à la purge). Les règles de type `request.resource == null` cassent les lectures en liste : séparer `read` et `write`.
+- Accessibilité : `node tests/e2e/15-a11y.cjs` doit rester à 0 violation bloquante ; texte sur fond vermillon plein = `bg-wax-600` (pas `wax-500`, contraste insuffisant) ; `text-night-500` réservé au décor (jamais pour du texte).
 - Vite dev : après un arrêt brutal, supprimer `apps/web/node_modules/.vite/lock/*` avant de relancer.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 
@@ -89,3 +90,10 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - `Deploy web (Hostinger)` : build → commit bot dans `/www`.
 - `Deploy Firebase` : règles + index (déclenché si `firebase/**` change).
 - Vérifier : `gh api "repos/BeerDeus/onlineboard/actions/runs?per_page=5&head_sha=$(git rev-parse HEAD)"`.
+
+## App Check (désactivé par défaut)
+1. Console Google Cloud : créer une clé **reCAPTCHA Enterprise** (site web, domaine `jdr.manaorbit.app`).
+2. Console Firebase → App Check → application web : fournisseur reCAPTCHA Enterprise avec cette clé.
+3. GitHub → Settings → Variables (Actions) : `VITE_APPCHECK_SITE_KEY` = la clé de site ; relancer « Deploy web ».
+4. Surveiller les métriques App Check (requêtes vérifiées / non vérifiées) quelques jours, puis **Enforce** pour Firestore, Storage et Realtime Database.
+En local et avec les émulateurs, App Check n’est jamais initialisé.

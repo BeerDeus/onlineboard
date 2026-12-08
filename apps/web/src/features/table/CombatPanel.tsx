@@ -300,7 +300,7 @@ export function CombatPanel() {
               )}
             >
               <div className="flex items-center gap-2 px-2 py-2">
-                <span className="w-5 text-right font-mono text-[10px] text-night-500">
+                <span className="w-5 text-right font-mono text-[10px] text-vellum-400">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <button type="button" onClick={() => focusToken(c)} title="Centrer sur le jeton">

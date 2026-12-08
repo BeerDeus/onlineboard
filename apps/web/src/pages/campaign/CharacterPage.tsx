@@ -169,7 +169,7 @@ export function CharacterPage() {
                       onClick={() => updateActor(cid, a.id, { kind: k })}
                       className={
                         a.kind === k
-                          ? 'flex-1 bg-wax-500 px-2 py-2 text-xs text-vellum-50'
+                          ? 'flex-1 bg-wax-600 px-2 py-2 text-xs text-vellum-50'
                           : 'flex-1 bg-night-800 px-2 py-2 text-xs text-vellum-300 hover:text-vellum-50'
                       }
                     >

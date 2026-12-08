@@ -19,7 +19,7 @@ export function AppLayout() {
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-40 bg-night-950/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[88rem] items-center gap-6 px-4 sm:px-8">
-          <Link to="/app" aria-label="Accueil OnlineBoard">
+          <Link to="/app" title="Accueil">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-1 sm:flex">
@@ -58,7 +58,7 @@ export function AppLayout() {
             </button>
             {user && (
               <Menu>
-                <MenuTrigger className="flex items-center gap-3" aria-label="Menu du compte">
+                <MenuTrigger className="flex items-center gap-3">
                   <span className="hidden text-right sm:block">
                     <span className="block text-sm leading-tight text-vellum-100">{user.displayName}</span>
                     <span className="label-mono block text-[10px]">Aventurier</span>

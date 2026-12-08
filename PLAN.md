@@ -387,6 +387,10 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Import / export | Archive JSON (`*.onlineboard.json`) qui garde les identifiants des documents ; dates codées `{ "$ts": ms }`. Exportés : système, bibliothèque, scènes (jetons, murs, lumières, régions, dessins), fiches (+ notes MJ), objets, journal (+ sections secrètes), tables, paquets, macros de l’exportateur, scénario, automatisations, playlists. Jamais : membres, invitations, chat, combat, son en cours, mains. Les fichiers ne sont pas embarqués : un manifeste liste leurs URL, recopiées dans la nouvelle campagne à l’import (sinon l’URL d’origine reste utilisée). À l’import, l’importateur devient auteur de tout, les fiches et notes perdent leurs propriétaires, l’accès « toute la table » est conservé, les paquets sont remélangés |
 | Duplication | Export + import dans le navigateur (nom « … (copie) ») |
 | Modèles communautaires | Collection `templates` lisible par toute personne connectée, écrite par l’auteur ; archive et copies des fichiers dans Storage `templates/{auteur}/{id}/` (survivent à la campagne d’origine). Tout le contenu MJ est partagé (secrets compris) : averti à la publication. Pas de modération (à ajouter si ouverture publique) |
+| App Check | Prêt mais désactivé : initialisé (reCAPTCHA Enterprise) seulement si la variable GitHub `VITE_APPCHECK_SITE_KEY` est définie au build ; à activer puis à imposer (« enforce ») service par service depuis la console après une période de surveillance (voir HANDOFF) |
+| Perf | Firebase découpé par produit (firestore, database, auth, storage, core) ; three.js, QuickJS, React Flow et App Check restent à la demande. Plateau : un jeton n’est redessiné que si son apparence change (un déplacement ne régénère plus les textures de texte). Profil (`16-perf`, 300 jetons / 400 murs / 40 lumières, Chromium sans GPU) : coût JS négligeable, le temps est dans le rendu WebGL |
+| Accessibilité | Audit axe-core WCAG 2.1 A/AA sur 20 écrans (`15-a11y`), aucune violation « serious »/« critical » tolérée. Palette ajustée pour le contraste : `vellum-400` #9c9583, `crimson-500` #ec6a7c, boutons pleins en `wax-600` |
+| E2E en CI | Workflow `E2E` non bloquant (manuel + hebdomadaire), émulateurs + Vite, captures en artefact ; `tests/e2e/run-all.cjs` en local |
 
 ## 11. Roadmap
 
@@ -458,7 +462,7 @@ Chaque phase = livrable déployé en prod, utilisable.
 ### Phase 7 — Finitions
 - [x] Vue mobile joueur, PWA installable
 - [x] Import/export campagne, duplication, modèles communautaires
-- [ ] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
+- [x] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
 - [ ] Planning de sessions (dates, dispo, rappels), résumé de session, XP
 
 ---

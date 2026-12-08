@@ -286,7 +286,7 @@ function Wizard({
                 className={cn(
                   'flex h-6 w-6 items-center justify-center font-mono text-[11px] [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]',
                   i === index
-                    ? 'bg-wax-500 text-vellum-50'
+                    ? 'bg-wax-600 text-vellum-50'
                     : i < index
                       ? 'bg-verdigris-500 text-night-950'
                       : 'bg-night-700',
@@ -394,7 +394,7 @@ function Wizard({
                     className={cn(
                       'px-3 py-2 text-sm',
                       method === m
-                        ? 'bg-wax-500 text-vellum-50'
+                        ? 'bg-wax-600 text-vellum-50'
                         : 'bg-night-800 text-vellum-300 hover:text-vellum-50',
                     )}
                   >

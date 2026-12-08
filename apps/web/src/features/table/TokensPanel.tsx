@@ -101,7 +101,7 @@ export function TokensPanel({
                 className={cn(
                   'px-2 py-1 font-mono uppercase',
                   placement.layer === k
-                    ? 'bg-wax-500 text-vellum-50'
+                    ? 'bg-wax-600 text-vellum-50'
                     : 'bg-night-800 text-vellum-400 hover:text-vellum-100',
                 )}
               >

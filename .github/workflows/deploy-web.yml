@@ -36,6 +36,7 @@ jobs:
       - run: pnpm build
         env:
           VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
       - name: Publish build into /www
         run: |
           git config user.name "github-actions[bot]"

@@ -32,7 +32,7 @@ export function RailNav({ items }: { items: RailItem[] }) {
         >
           {({ isActive }) => (
             <>
-              <span className={cn('font-mono text-[11px]', isActive ? 'text-wax-400' : 'text-night-500')}>
+              <span className={cn('font-mono text-[11px]', isActive ? 'text-wax-400' : 'text-vellum-400')}>
                 {String(i + 1).padStart(2, '0')}
               </span>
               <span className="flex-1">{t.label}</span>

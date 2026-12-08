@@ -22,7 +22,7 @@ export function SoundControl() {
       <button
         type="button"
         onClick={unlock}
-        className="cut-sm flex animate-pulse items-center gap-1.5 bg-wax-500 px-2.5 py-1 text-xs text-vellum-50 hover:bg-wax-400"
+        className="cut-sm flex animate-pulse items-center gap-1.5 bg-wax-600 px-2.5 py-1 text-xs text-vellum-50 hover:bg-wax-500"
       >
         <Volume2 className="h-3.5 w-3.5" /> Activer le son
       </button>

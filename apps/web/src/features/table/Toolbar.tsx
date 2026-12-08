@@ -47,7 +47,7 @@ function ToolButton({
       className={cn(
         'group relative flex h-11 w-11 items-center justify-center transition-colors disabled:opacity-30',
         active
-          ? 'bg-wax-500 text-vellum-50 cut-sm'
+          ? 'bg-wax-600 text-vellum-50 cut-sm'
           : 'text-vellum-300 hover:bg-night-800 hover:text-vellum-50',
       )}
     >
