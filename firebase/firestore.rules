@@ -987,6 +987,44 @@ service cloud.firestore {
         allow delete: if isGM(cid) || (isMember(cid) && existing().authorId == me());
       }
 
+      // ---------- sessions : planning (dispo par joueur) puis chronique (resume, XP) ----------
+      match /sessions/{sid} {
+        function validXp(list) { return list is list && list.size() <= 60; }
+        function validGameSession(d) {
+          return d.keys().hasOnly(['title', 'scheduledAt', 'durationMin', 'status', 'availability', 'startedAt',
+                                   'endedAt', 'summary', 'xp', 'xpApplied', 'createdBy', 'createdAt', 'updatedAt'])
+            && isStr(d.title, 0, 80)
+            && (d.scheduledAt == null || d.scheduledAt is timestamp)
+            && d.durationMin is int && d.durationMin >= 0 && d.durationMin <= 1440
+            && d.status in ['planned', 'done', 'cancelled']
+            && d.availability is map && d.availability.size() <= 60
+            && (d.startedAt == null || d.startedAt is timestamp)
+            && (d.endedAt == null || d.endedAt is timestamp)
+            && isStr(d.summary, 0, 20000)
+            && validXp(d.xp)
+            && d.xpApplied is bool
+            && d.createdBy is string
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        // Un membre (joueur ou spectateur) renseigne sa seule disponibilite, avant la session
+        function setsOwnAvailability() {
+          let changed = incoming().availability.diff(existing().availability).affectedKeys();
+          return existing().status == 'planned'
+            && changedOnly(['availability', 'updatedAt'])
+            && changed.hasOnly([me()])
+            && (!(me() in incoming().availability) || incoming().availability[me()] in ['yes', 'maybe', 'no']);
+        }
+        allow read: if isMember(cid);
+        allow create: if isGM(cid) && validGameSession(incoming())
+          && incoming().createdBy == me() && isNowTs(incoming().createdAt);
+        allow update: if validGameSession(incoming())
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && (isGM(cid) || (isMember(cid) && setsOwnAvailability()));
+        allow delete: if isGM(cid);
+      }
+
       // ---------- invites/{code} ----------
       match /invites/{code} {
         function validInvite(d) {

@@ -186,7 +186,7 @@ async function purgeCollections(cid: string): Promise<void> {
     for (const p of priv.docs) await deleteDoc(p.ref);
     await deleteDoc(a.ref);
   }
-  for (const name of ['system', 'combat', 'sound', 'playlists', 'triggers', 'scripts']) {
+  for (const name of ['system', 'combat', 'sound', 'playlists', 'triggers', 'scripts', 'sessions']) {
     const snap = await getDocs(collection(db, 'campaigns', cid, name));
     for (const d of snap.docs) await deleteDoc(d.ref);
   }

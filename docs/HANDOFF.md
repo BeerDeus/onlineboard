@@ -4,8 +4,8 @@ Document de reprise pour une session Claude qui continue le projet sans contexte
 **Lire aussi `PLAN.md`** : feuille de route (§11), décisions (§10), identité visuelle (§8.4).
 
 ## État
-- Phases 0 → 6 terminées, déployées et vérifiées (voir cases cochées dans `PLAN.md`).
-- Phases 7.1 (mobile, PWA), 7.2 (import/export, duplication, modèles) et 7.3 (App Check prêt, perf, accessibilité, e2e en CI) faites. Prochaine : **Phase 7.4** (planning de sessions, résumé, XP).
+- **Phases 0 → 7 terminées**, déployées et vérifiées (toutes les cases de `PLAN.md` §11 cochées).
+- Suite : retours de l'utilisateur, activation d'App Check (ci-dessous).
 - Production : https://jdr.manaorbit.app
 
 ## Règles de travail (impératives)
@@ -37,6 +37,7 @@ apps/web/src
     three/        3D (three.js, toujours en import dynamique) : models.ts (chargement/normalisation, vignettes), ModelViewer, Table3D (moteur imperatif de la vue 3D), TableView3D
     automation/   regions, declencheurs, scripts : AutomationRunner (leader Web Locks, cote MJ), sandbox.ts (QuickJS), RegionEditor, TriggerEditor ; page pages/campaign/Automation.tsx
     transfer/     export/import d'archive, duplication, modèles communautaires (TransferDialogs : Importer, Modèles, Publier)
+    sessions/     planning (sessions, disponibilites, .ics), bandeau du hub, EndSessionDialog (chronique + XP) ; page pages/campaign/Chronicles.tsx
   pages/campaign/ pages du hub (rail numéroté)
   ui/             design system
 packages/engine   logique pure testée : dés, grille, système de règles, modèles
@@ -82,6 +83,9 @@ Avant `pnpm test:rules`, arrêter tout émulateur déjà lancé (ports partagés
 - PWA : le service worker n’est enregistré qu’en production hors émulateurs ; pour le tester : `pnpm --filter web build`, `vite preview --port 4173` puis `E2E_PREVIEW=http://localhost:4173 node tests/e2e/13-mobile.cjs`. Changer le nom des caches (`ob-shell-v1`) si la stratégie change.
 - Import/export : logique pure dans `packages/engine/src/transfer.ts` (format, manifeste de fichiers, préparation des documents). Toute nouvelle collection de campagne doit être ajoutée à `ARCHIVE_COLLECTIONS` (et à la purge). Les règles de type `request.resource == null` cassent les lectures en liste : séparer `read` et `write`.
 - Accessibilité : `node tests/e2e/15-a11y.cjs` doit rester à 0 violation bloquante ; texte sur fond vermillon plein = `bg-wax-600` (pas `wax-500`, contraste insuffisant) ; `text-night-500` réservé au décor (jamais pour du texte).
+- Sessions : logique pure dans `packages/engine/src/sessions.ts` (.ics, rappels, brouillon de chronique, XP). L'XP va dans le champ d'id `xp` (`XP_FIELD_ID`). `finishSession` enchaîne chronique, XP puis `endSession` ; le compte à rebours (`campaign.session.scheduledAt`) est resynchronisé sur la prochaine session prévue.
+- Une classe `sr-only` combinée à `w-full` (ou autre largeur) est écrasée : la légende déborde et la page défile horizontalement. `cn()` ne fusionne pas les classes Tailwind.
+- Audit axe réutilisable dans tout scénario : `audit(page, libellé, résultats)` + `assertA11y(résultats)` depuis `tests/e2e/lib.cjs`.
 - Vite dev : après un arrêt brutal, supprimer `apps/web/node_modules/.vite/lock/*` avant de relancer.
 - Ne jamais `rm` avec un joker sur un chemin relatif (refusé par l'outil) : écraser plutôt.
 

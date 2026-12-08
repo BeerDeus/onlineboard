@@ -391,6 +391,10 @@ Fiches = fenêtres flottantes déplaçables/redimensionnables, multiples.
 | Perf | Firebase découpé par produit (firestore, database, auth, storage, core) ; three.js, QuickJS, React Flow et App Check restent à la demande. Plateau : un jeton n’est redessiné que si son apparence change (un déplacement ne régénère plus les textures de texte). Profil (`16-perf`, 300 jetons / 400 murs / 40 lumières, Chromium sans GPU) : coût JS négligeable, le temps est dans le rendu WebGL |
 | Accessibilité | Audit axe-core WCAG 2.1 A/AA sur 20 écrans (`15-a11y`), aucune violation « serious »/« critical » tolérée. Palette ajustée pour le contraste : `vellum-400` #9c9583, `crimson-500` #ec6a7c, boutons pleins en `wax-600` |
 | E2E en CI | Workflow `E2E` non bloquant (manuel + hebdomadaire), émulateurs + Vite, captures en artefact ; `tests/e2e/run-all.cjs` en local |
+| Sessions | Collection `campaigns/{cid}/sessions` (titre, date, durée prévue, statut prévue/jouée/annulée, disponibilités, résumé, XP). Le MJ crée/modifie ; un joueur ne peut écrire que **sa** clé de `availability` (présent / peut-être / absent) et seulement sur une session prévue. Le compte à rebours de la salle d’attente suit la prochaine session prévue |
+| Rappels | Sans Cloud Functions ni e-mail : fichier `.ics` (« Ajouter à l’agenda ») avec alarmes 1 jour et 1 h avant, plus bandeau « Prochaine session » dans le hub (« dans 2 jours », « aujourd’hui », « maintenant ») |
+| Chronique | À la fin de la partie, brouillon Markdown généré depuis le chat **public** de la séance (narration, dialogues, jets marquants ; jamais les messages privés), modifiable ; publiée dans « Chroniques », lisible par tous les membres, retouchable par le MJ |
+| XP | Saisie par PJ (ou « Répartir » la même valeur). Ajoutée au champ numérique d’identifiant `xp` des fiches si le système en a un (ajouté au modèle d20, non modifiable par le joueur) ; sinon seulement consignée dans la chronique. Les sessions ne sont pas exportées dans les archives (historique propre à la table) |
 
 ## 11. Roadmap
 
@@ -459,13 +463,14 @@ Chaque phase = livrable déployé en prod, utilisable.
 - [x] Scènes 3D complètes (décor 3D, caméra orbitale, déplacement sur grille 3D) — « Décor 3D » dans les réglages de scène (emprise en cases, rotation, centre, carte dessous) ; la scène s’ouvre en 3D chez tous ; clic sur une case = déplacement aimanté, altitude prise sur le décor ; brouillard projeté sur le sol et le décor
 - ✅ *Critère* : un combat joué sur une scène 3D — *vérifié* : `tests/e2e/12-3d.cjs` (MJ + joueur : initiative, déplacements en 3D, montée sur une estrade, jet d’attaque, brouillard)
 
-### Phase 7 — Finitions
+### Phase 7 — Finitions ✅
 - [x] Vue mobile joueur, PWA installable
 - [x] Import/export campagne, duplication, modèles communautaires
 - [x] App Check, perf (profiling Pixi, bundle), accessibilité, e2e Playwright
-- [ ] Planning de sessions (dates, dispo, rappels), résumé de session, XP
+- [x] Planning de sessions (dates, dispo, rappels), résumé de session, XP — page « Chroniques » (sessions à venir, disponibilités, sessions jouées), bandeau « Prochaine session » dans le hub, fichier agenda `.ics` avec rappels, dialogue « Terminer la session » (brouillon tiré du chat, XP par PJ ajoutée aux fiches)
+- ✅ *Critère* : une campagne se planifie, se joue et se raconte de bout en bout — *vérifié* : `tests/e2e/17-sessions.cjs` (MJ + 2 joueurs : planification, disponibilités, `.ics`, partie, chronique, XP appliquée)
 
 ---
 
 ## 12. Prochaine étape
-**Phase 7 — Finitions** (voir §11). Méthode de travail et passation : `docs/HANDOFF.md`.
+**Toutes les phases de la feuille de route sont terminées** (§11). Pistes ensuite : retours des tests utilisateurs, activation d’App Check (voir `docs/HANDOFF.md`), modération des modèles communautaires si ouverture publique. Méthode de travail et passation : `docs/HANDOFF.md`.

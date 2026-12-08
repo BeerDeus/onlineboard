@@ -1,4 +1,5 @@
 // Outils communs aux scenarios e2e (phase 4+).
+const axe = require('axe-core');
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -86,4 +87,46 @@ function run(main) {
     });
 }
 
-module.exports = { BASE, OUT, shot, signIn, createCampaign, join, initRules, run };
+// ---- Accessibilite (axe-core, WCAG 2.1 A/AA)
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function audit(page, label, results) {
+  await page.waitForTimeout(400);
+  if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: axe.source });
+  const r = await page.evaluate(
+    (tags) =>
+      window.axe.run(document, {
+        runOnly: { type: 'tag', values: tags },
+        // Le plateau (canvas WebGL) est decrit par son aria-label ; les couleurs sous les fondus
+        // d'animation sont mesurees a tort pendant l'entree des panneaux.
+        exclude: [['canvas']],
+      }),
+    TAGS,
+  );
+  for (const v of r.violations) {
+    results.push({
+      page: label,
+      id: v.id,
+      impact: v.impact,
+      help: v.help,
+      nodes: v.nodes
+        .slice(0, 4)
+        .map((n) => `${n.target.join(' ')} :: ${n.failureSummary?.split('\n')[1]?.trim() ?? ''}`),
+      count: v.nodes.length,
+    });
+  }
+}
+
+/** Affiche les violations ; echoue sur les « serious » / « critical ». */
+function assertA11y(results) {
+  const blocking = results.filter((r) => r.impact === 'serious' || r.impact === 'critical');
+  const shown = process.env.A11Y_REPORT ? results : blocking;
+  for (const r of shown) {
+    console.log(`\n[${r.impact}] ${r.page} — ${r.id} (${r.count}) : ${r.help}`);
+    for (const n of r.nodes) console.log(`   ${n}`);
+  }
+  if (blocking.length) throw new Error(`${blocking.length} violation(s) d’accessibilité bloquante(s)`);
+  return blocking;
+}
+
+module.exports = { BASE, OUT, shot, signIn, createCampaign, join, initRules, run, audit, assertA11y };

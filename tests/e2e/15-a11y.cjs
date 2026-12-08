@@ -1,36 +1,6 @@
 // Phase 7.3 : audit d'accessibilite axe-core (WCAG 2.1 A/AA) sur les ecrans principaux.
 // Echoue sur toute violation « serious » ou « critical ». A11Y_REPORT=1 liste aussi les mineures.
-const axe = require('axe-core');
-const { BASE, shot, signIn, createCampaign, join, initRules, run } = require('./lib.cjs');
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-
-async function audit(page, label, results) {
-  await page.waitForTimeout(400);
-  if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: axe.source });
-  const r = await page.evaluate(
-    (tags) =>
-      window.axe.run(document, {
-        runOnly: { type: 'tag', values: tags },
-        // Le plateau (canvas WebGL) est decrit par son aria-label ; les couleurs sous les fondus
-        // d'animation sont mesurees a tort pendant l'entree des panneaux.
-        exclude: [['canvas']],
-      }),
-    TAGS,
-  );
-  for (const v of r.violations) {
-    results.push({
-      page: label,
-      id: v.id,
-      impact: v.impact,
-      help: v.help,
-      nodes: v.nodes
-        .slice(0, 4)
-        .map((n) => `${n.target.join(' ')} :: ${n.failureSummary?.split('\n')[1]?.trim() ?? ''}`),
-      count: v.nodes.length,
-    });
-  }
-}
+const { BASE, shot, signIn, createCampaign, join, initRules, run, audit, assertA11y } = require('./lib.cjs');
 
 run(async ({ mk }) => {
   const stamp = Date.now();
@@ -62,6 +32,7 @@ run(async ({ mk }) => {
     ['', 'apercu'],
     ['/characters', 'personnages'],
     ['/journal', 'journal'],
+    ['/chronicles', 'chroniques'],
     ['/scenario', 'scenario'],
     ['/automation', 'automatisation'],
     ['/items', 'objets'],
@@ -97,12 +68,6 @@ run(async ({ mk }) => {
   await audit(pl, 'table joueur', results);
   await shot(pl, '150-a11y-player');
 
-  const blocking = results.filter((r) => r.impact === 'serious' || r.impact === 'critical');
-  const shown = process.env.A11Y_REPORT ? results : blocking;
-  for (const r of shown) {
-    console.log(`\n[${r.impact}] ${r.page} — ${r.id} (${r.count}) : ${r.help}`);
-    for (const n of r.nodes) console.log(`   ${n}`);
-  }
-  if (blocking.length) throw new Error(`${blocking.length} violation(s) d’accessibilité bloquante(s)`);
+  const blocking = assertA11y(results);
   return { pages: hub.length + 9, violations: results.length, minor: results.length - blocking.length };
 });

@@ -2,11 +2,16 @@ import { CalendarClock, Play, Square } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { endSession, scheduleSession, startSession } from '@/features/campaigns/api';
+import { useCurrentUser } from '@/features/auth/store';
+import { startSession } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
+import { useActors } from '@/features/characters/hooks';
+import { useSystem } from '@/features/rules/hooks';
+import { planNext } from '@/features/sessions/api';
+import { EndSessionDialog } from '@/features/sessions/EndSessionDialog';
+import { useSessions } from '@/features/sessions/hooks';
 import { errorMessage } from '@/lib/errors';
 import { Button } from '@/ui/Button';
-import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Dialog } from '@/ui/Dialog';
 import { Field, Input } from '@/ui/Field';
 import { CountdownDisplay } from './CountdownDisplay';
@@ -20,6 +25,8 @@ function toLocalInput(ms: number): string {
 
 function ScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { campaign } = useCampaignContext();
+  const user = useCurrentUser();
+  const sessions = useSessions(campaign.id);
   const current = campaign.session.scheduledAt?.toMillis();
   const [title, setTitle] = useState(campaign.session.title);
   const [when, setWhen] = useState(() => toLocalInput(current ?? nextEvening()));
@@ -29,7 +36,12 @@ function ScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     e.preventDefault();
     setBusy(true);
     try {
-      await scheduleSession(campaign.id, title, when ? new Date(when) : null);
+      // La prochaine session planifiée (page Chroniques) suit, et recale le compte à rebours
+      await planNext(campaign, user.uid, sessions.data ?? [], {
+        title,
+        at: new Date(when),
+        durationMin: 180,
+      });
       toast.success('Session planifiée.');
       onOpenChange(false);
     } catch (err) {
@@ -184,22 +196,27 @@ export function SessionPanel() {
         </div>
       )}
       {scheduling && <ScheduleDialog open={scheduling} onOpenChange={setScheduling} />}
-      <ConfirmDialog
-        open={ending}
-        onOpenChange={setEnding}
-        title="Terminer la session ?"
-        description="La table se referme pour les joueurs jusqu’au prochain lancement."
-        confirmLabel="Terminer la session"
-        danger
-        onConfirm={async () => {
-          try {
-            await endSession(campaign.id);
-            toast.success('Session terminée.');
-          } catch (e) {
-            toast.error(errorMessage(e));
-          }
-        }}
-      />
+      {isGM && ending && <HubEndSession onOpenChange={setEnding} />}
     </section>
+  );
+}
+
+function HubEndSession({ onOpenChange }: { onOpenChange: (o: boolean) => void }) {
+  const { campaign, members } = useCampaignContext();
+  const user = useCurrentUser();
+  const sessions = useSessions(campaign.id);
+  const actors = useActors(campaign.id, user.uid, true);
+  const system = useSystem(campaign.id);
+  return (
+    <EndSessionDialog
+      open
+      onOpenChange={onOpenChange}
+      campaign={campaign}
+      members={members}
+      sessions={sessions.data ?? []}
+      actors={actors.data ?? []}
+      system={system.data ?? null}
+      uid={user.uid}
+    />
   );
 }

@@ -1,7 +1,7 @@
 import { CAMPAIGN_STATUS_LABELS, ROLE_LABELS } from '@onlineboard/shared';
 import { ChevronLeft, Play, ShieldAlert } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link, Outlet, useParams } from 'react-router';
+import { Link, Outlet, useLocation, useParams } from 'react-router';
 import { useCurrentUser } from '@/features/auth/store';
 import { CampaignCover } from '@/features/campaigns/CampaignCard';
 import {
@@ -11,6 +11,8 @@ import {
   useCampaignContext,
   useMembers,
 } from '@/features/campaigns/hooks';
+import { useSessions } from '@/features/sessions/hooks';
+import { SessionBanner } from '@/features/sessions/SessionWidgets';
 import { errorMessage } from '@/lib/errors';
 import { STATUS_TONE } from '@/lib/tones';
 import { Avatar } from '@/ui/Avatar';
@@ -116,6 +118,7 @@ export function CampaignHub() {
             { to: base, label: 'Aperçu', end: true },
             { to: `${base}/characters`, label: 'Personnages' },
             { to: `${base}/journal`, label: 'Journal' },
+            { to: `${base}/chronicles`, label: 'Chroniques' },
             { to: `${base}/scenario`, label: 'Scénario', hidden: !isGM },
             { to: `${base}/automation`, label: 'Automatisation', hidden: !isGM },
             { to: `${base}/items`, label: 'Objets', hidden: !isGM },
@@ -129,8 +132,19 @@ export function CampaignHub() {
         />
       </aside>
       <section className="min-w-0 animate-rise">
+        <HubBanner />
         <Outlet />
       </section>
     </div>
   );
+}
+
+/** Rappel de la prochaine session, en tête de chaque page du hub. */
+function HubBanner() {
+  const { campaign } = useCampaignContext();
+  const user = useCurrentUser();
+  const sessions = useSessions(campaign.id);
+  // La page Chroniques affiche deja le planning complet
+  if (useLocation().pathname.endsWith('/chronicles')) return null;
+  return <SessionBanner campaign={campaign} sessions={sessions.data ?? []} uid={user.uid} />;
 }

@@ -37,12 +37,14 @@ import { SoundControl } from '@/features/audio/SoundControl';
 import { AutomationProvider } from '@/features/automation/AutomationRunner';
 import { addRegion, subscribeRegions } from '@/features/automation/api';
 import { RegionEditor } from '@/features/automation/RegionEditor';
-import { endSession, startSession } from '@/features/campaigns/api';
+import { startSession } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { useActors } from '@/features/characters/hooks';
 import { subscribeCombat } from '@/features/combat/api';
 import { useSystem } from '@/features/rules/hooks';
 import { WaitingRoom } from '@/features/session/WaitingRoom';
+import { EndSessionDialog } from '@/features/sessions/EndSessionDialog';
+import { useSessions } from '@/features/sessions/hooks';
 import {
   addLight,
   addWalls,
@@ -61,7 +63,6 @@ import { useSubscription } from '@/lib/useSubscription';
 import { Avatar } from '@/ui/Avatar';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
-import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { LogoMark } from '@/ui/Logo';
 import {
   addDrawing,
@@ -197,6 +198,7 @@ function TableRoom() {
   // ---------- Fiches (phase 3) ----------
   const systemSub = useSystem(cid);
   const system = systemSub.data ?? null;
+  const sessionsSub = useSessions(cid);
   const actorSub = useActors(cid, uid, isGM);
   const actors = actorSub.data ?? [];
   const actorsById = useMemo(() => new Map(actors.map((a) => [a.id, a])), [actors]);
@@ -899,22 +901,18 @@ function TableRoom() {
               </nav>
             )}
           </div>
-          <ConfirmDialog
-            open={ending}
-            onOpenChange={setEnding}
-            title="Terminer la session ?"
-            description="Les joueurs retournent en salle d’attente jusqu’au prochain lancement."
-            confirmLabel="Terminer la session"
-            danger
-            onConfirm={async () => {
-              try {
-                await endSession(cid);
-                toast.success('Session terminée.');
-              } catch (e) {
-                toast.error(errorMessage(e));
-              }
-            }}
-          />
+          {isGM && (
+            <EndSessionDialog
+              open={ending}
+              onOpenChange={setEnding}
+              campaign={campaign}
+              members={members}
+              sessions={sessionsSub.data ?? []}
+              actors={actors}
+              system={system}
+              uid={uid}
+            />
+          )}
         </AutomationProvider>
       </SoundProvider>
     </TableContext.Provider>

@@ -4,6 +4,7 @@ import { CampaignHub, CampaignLayout } from '@/pages/campaign/CampaignLayout';
 import { CharacterPage } from '@/pages/campaign/CharacterPage';
 import { Characters } from '@/pages/campaign/Characters';
 import { CharacterWizard } from '@/pages/campaign/CharacterWizard';
+import { Chronicles } from '@/pages/campaign/Chronicles';
 import { Invites } from '@/pages/campaign/Invites';
 import { Items } from '@/pages/campaign/Items';
 import { Journal } from '@/pages/campaign/Journal';
@@ -113,6 +114,7 @@ export const router = createBrowserRouter([
                     hydrateFallbackElement: <FullPageSpinner />,
                   },
                   { path: 'journal', element: <Journal /> },
+                  { path: 'chronicles', element: <Chronicles /> },
                   { path: 'journal/:jid', element: <Journal /> },
                   { path: 'members', element: <Members /> },
                   {

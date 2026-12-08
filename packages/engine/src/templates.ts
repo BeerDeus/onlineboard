@@ -96,6 +96,7 @@ function d20(): RuleSystem {
     text('origine', 'Origine'),
     text('historique', 'Historique'),
     num('niveau', 'Niveau', { default: 1, min: 1, max: 20 }),
+    num('xp', 'Expérience', { min: 0, playerEditable: false }),
     ...abilityFields,
     {
       ...base,
@@ -161,7 +162,7 @@ function d20(): RuleSystem {
               id: 'ident',
               title: 'Identité',
               columns: 4,
-              fieldIds: ['classe', 'origine', 'historique', 'niveau'],
+              fieldIds: ['classe', 'origine', 'historique', 'niveau', 'xp'],
             },
             { id: 'carac', title: 'Caractéristiques', columns: 3, fieldIds: abilities.map(([id]) => id) },
             {
