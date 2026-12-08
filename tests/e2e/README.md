@@ -2,7 +2,7 @@
 
 Scénarios multi-navigateurs (MJ + joueur) exécutés contre les émulateurs.
 Le mode émulateur expose deux crochets de test, **absents du build de production** :
-`window.__signInAs(nom, email)` (connexion Google simulée) et `window.__board` (moteur du plateau).
+`window.__signInAs(nom, email)` (connexion Google simulée) et `window.__board` (moteur du plateau) et `window.__sound` (lecteur audio local).
 
 ```bash
 # 1. Émulateurs (projet réel, données locales uniquement)
@@ -18,6 +18,8 @@ node tests/e2e/05-items.cjs      # objets, sac, bestiaire
 node tests/e2e/06-combat.cjs     # tracker de combat
 node tests/e2e/07-tools.cjs      # tables, paquets, macros
 node tests/e2e/08-scenario.cjs   # graphe de scenario, « Lancer cette scene »
+node tests/e2e/09-vision.cjs     # murs, portes, brouillard, obscurite, lumieres
+node tests/e2e/10-audio.cjs      # playlists, synchro MJ/joueurs, effets, volume local, « Activer le son »
 ```
 
 Captures : `$SHOTS_DIR` (par défaut `<tmp>/onlineboard-shots`). Chaque script affiche `Console errors: none` en cas de succès.

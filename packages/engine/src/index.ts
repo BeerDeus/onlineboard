@@ -1,3 +1,4 @@
+export * from './audio';
 export * from './combat';
 export * from './dice';
 export * from './grid';

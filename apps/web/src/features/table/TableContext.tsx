@@ -13,7 +13,16 @@ import { createContext, useContext } from 'react';
 import type { BoardEngine, Tool } from '@/board/BoardEngine';
 import type { PresenceEntry } from './realtime';
 
-export type SidebarTab = 'chat' | 'sheets' | 'journal' | 'combat' | 'tools' | 'scenes' | 'tokens' | 'players';
+export type SidebarTab =
+  | 'chat'
+  | 'sheets'
+  | 'journal'
+  | 'combat'
+  | 'tools'
+  | 'scenes'
+  | 'tokens'
+  | 'audio'
+  | 'players';
 
 export interface TableContextValue {
   cid: string;

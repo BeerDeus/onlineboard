@@ -430,8 +430,8 @@ Chaque phase = livrable déployé en prod, utilisable.
 - ✅ *Vérifié* : scripts `tests/e2e/04` → `08` (MJ + joueur, émulateurs) sans erreur console ; règles testées (`firebase/tests/`)
 
 ### Phase 5 — Immersion & automatisation
-- [ ] Murs/portes, vision dynamique, brouillard, éclairage
-- [ ] Audio synchronisé (playlists, ambiances, SFX)
+- [x] Murs/portes, vision dynamique, brouillard, éclairage
+- [x] Audio synchronisé — playlists (boucle, enchaînée, aléatoire, effets), canaux calés sur l’heure serveur, fondus, volume local par appareil, « Activer le son »
 - [ ] Déclencheurs visuels N2 (régions, événements)
 - [ ] Scripts N3 (sandbox QuickJS) + API documentée
 - ✅ *Critère* : donjon avec exploration à vision limitée et pièges automatisés

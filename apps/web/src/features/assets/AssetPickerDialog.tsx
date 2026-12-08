@@ -9,6 +9,7 @@ export function AssetPickerDialog({
   onOpenChange,
   kinds,
   title = 'Choisir dans la bibliothèque',
+  multiple = false,
   onPick,
 }: {
   cid: string;
@@ -16,6 +17,8 @@ export function AssetPickerDialog({
   onOpenChange: (o: boolean) => void;
   kinds?: AssetKind[];
   title?: string;
+  /** Laisse la fenetre ouverte pour choisir plusieurs fichiers. */
+  multiple?: boolean;
   onPick: (asset: WithId<Asset>) => void;
 }) {
   return (
@@ -23,7 +26,11 @@ export function AssetPickerDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description="Clique sur un fichier pour le sélectionner, ou importe-en un nouveau."
+      description={
+        multiple
+          ? 'Clique sur chaque fichier à ajouter, puis ferme la fenêtre.'
+          : 'Clique sur un fichier pour le sélectionner, ou importe-en un nouveau.'
+      }
       size="full"
     >
       {open && (
@@ -33,7 +40,7 @@ export function AssetPickerDialog({
           kinds={kinds}
           onPick={(a) => {
             onPick(a);
-            onOpenChange(false);
+            if (!multiple) onOpenChange(false);
           }}
         />
       )}

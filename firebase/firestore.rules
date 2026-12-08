@@ -748,6 +748,48 @@ service cloud.firestore {
         allow create, update: if isGM(cid) && validNode(incoming());
       }
 
+      // ---------- playlists : preparation audio du MJ (invisible des joueurs) ----------
+      match /playlists/{pid} {
+        function validPlaylist(d) {
+          return d.keys().hasOnly(['name', 'mode', 'tracks', 'volume', 'sortKey', 'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && d.mode in ['loop', 'sequence', 'shuffle', 'sfx']
+            && d.tracks is list && d.tracks.size() <= 200
+            && d.volume is number && d.volume >= 0 && d.volume <= 1
+            && d.sortKey is number
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        allow read, delete: if isGM(cid);
+        allow create: if isGM(cid) && validPlaylist(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validPlaylist(incoming())
+          && incoming().createdAt == existing().createdAt;
+      }
+
+      // ---------- sound : canaux audio en cours, joues chez toute la table ----------
+      // La position se deduit de startedAt (heure serveur) + offset : pas de flux, chacun se cale.
+      match /sound/{chid} {
+        function validChannel(d) {
+          return d.keys().hasOnly(['kind', 'playlistId', 'trackId', 'name', 'url', 'loop', 'volume', 'playing',
+                                   'startedAt', 'offset', 'duration', 'updatedAt'])
+            && d.kind in ['music', 'sfx']
+            && isStrOrNull(d.playlistId, 40)
+            && isStrOrNull(d.trackId, 40)
+            && isStr(d.name, 0, 120)
+            && isStr(d.url, 1, 2048) && d.url.matches('^https?://.*')
+            && d.loop is bool
+            && d.volume is number && d.volume >= 0 && d.volume <= 1
+            && d.playing is bool
+            && d.startedAt is timestamp
+            && d.offset is number && d.offset >= 0
+            && (d.duration == null || (d.duration is number && d.duration >= 0))
+            && isNowTs(d.updatedAt);
+        }
+        allow read: if isMember(cid);
+        allow create, update: if isGM(cid) && validChannel(incoming());
+        allow delete: if isGM(cid);
+      }
+
       // ---------- journal : pages, aides de jeu, notes de joueurs ----------
       // `content` est toujours la version publiee : les sections secretes non revelees
       // vivent dans private/gm, que seul le MJ lit.
