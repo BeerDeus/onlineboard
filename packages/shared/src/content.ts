@@ -48,3 +48,24 @@ export interface Showcase {
   journalId: string | null;
   nonce: number;
 }
+
+// ======================= Objets (catalogue du MJ) =======================
+
+export interface Item {
+  name: string;
+  /** Categorie libre : Arme, Armure, Consommable, Sort, Capacite… */
+  category: string;
+  /** Texte riche (syntaxe du journal). */
+  description: string;
+  imageUrl: string | null;
+  weight: number;
+  /** Valeur affichee (ex. « 15 po »). */
+  value: string;
+  /** Jet associe (degats, effet…). */
+  roll: string | null;
+  tags: string[];
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
+export const ITEM_CATEGORIES = ['Arme', 'Armure', 'Équipement', 'Consommable', 'Trésor', 'Sort', 'Capacité'];

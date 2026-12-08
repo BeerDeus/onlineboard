@@ -1,13 +1,21 @@
 import { ACTOR_KIND_LABELS, type ActorSecret, GM_ROLES } from '@onlineboard/shared';
-import { ChevronLeft, Lock, Trash2 } from 'lucide-react';
+import { ChevronLeft, Copy, Lock, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { TagInput } from '@/features/assets/TagInput';
 import { useCampaignContext } from '@/features/campaigns/hooks';
-import { deleteActor, saveActorSecret, subscribeActorSecret, updateActor } from '@/features/characters/api';
+import {
+  deleteActor,
+  duplicateActor,
+  saveActorSecret,
+  subscribeActorSecret,
+  updateActor,
+} from '@/features/characters/api';
 import { CharacterSheet } from '@/features/characters/CharacterSheet';
 import { canEditField, useActor, useSheetActions } from '@/features/characters/hooks';
 import { PortraitPicker } from '@/features/characters/PortraitPicker';
+import { InventoryPanel } from '@/features/items/InventoryPanel';
 import { useSystem } from '@/features/rules/hooks';
 import { errorMessage } from '@/lib/errors';
 import { Avatar } from '@/ui/Avatar';
@@ -109,6 +117,15 @@ export function CharacterPage() {
             canEdit={(f) => canEditField(f, a, me.id, isGM)}
             onChange={canEditMeta ? onChange : undefined}
             onRoll={onRoll}
+            extraTabs={[
+              {
+                id: 'bag',
+                title: 'Sac',
+                content: (
+                  <InventoryPanel cid={cid} actor={a} canEdit={canEditMeta} isGM={isGM} onRoll={onRoll} />
+                ),
+              },
+            ]}
           />
         </div>
 
@@ -204,6 +221,30 @@ export function CharacterPage() {
                   );
                 })}
               </section>
+              <section className="flex flex-col gap-2">
+                <p className="label-mono text-wax-400">Étiquettes du bestiaire</p>
+                <TagInput
+                  value={a.tags ?? []}
+                  max={12}
+                  label="Étiquette du bestiaire"
+                  onChange={(tags) =>
+                    updateActor(cid, a.id, { tags }).catch((e) => toast.error(errorMessage(e)))
+                  }
+                />
+              </section>
+              <Button
+                icon={<Copy className="h-4 w-4" />}
+                onClick={() =>
+                  duplicateActor(cid, me.id, a)
+                    .then((id) => {
+                      toast.success('Fiche dupliquée.');
+                      navigate(`/app/c/${cid}/characters/${id}`);
+                    })
+                    .catch((e) => toast.error(errorMessage(e)))
+                }
+              >
+                Dupliquer la fiche
+              </Button>
               <SecretNotes cid={cid} aid={a.id} />
             </>
           )}

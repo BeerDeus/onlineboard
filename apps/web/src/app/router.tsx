@@ -5,6 +5,7 @@ import { CharacterPage } from '@/pages/campaign/CharacterPage';
 import { Characters } from '@/pages/campaign/Characters';
 import { CharacterWizard } from '@/pages/campaign/CharacterWizard';
 import { Invites } from '@/pages/campaign/Invites';
+import { Items } from '@/pages/campaign/Items';
 import { Journal } from '@/pages/campaign/Journal';
 import { Library } from '@/pages/campaign/Library';
 import { Members } from '@/pages/campaign/Members';
@@ -15,6 +16,7 @@ import { Dashboard } from '@/pages/Dashboard';
 import { Join } from '@/pages/Join';
 import { Landing } from '@/pages/Landing';
 import { NotFound, RouteError } from '@/pages/NotFound';
+import { GMOnly } from '@/ui/GMOnly';
 import { FullPageSpinner } from '@/ui/Spinner';
 import { AppLayout } from './AppLayout';
 
@@ -46,16 +48,52 @@ export const router = createBrowserRouter([
                 element: <CampaignHub />,
                 children: [
                   { index: true, element: <Overview /> },
-                  { path: 'library', element: <Library /> },
-                  { path: 'rules', element: <Rules /> },
+                  {
+                    path: 'library',
+                    element: (
+                      <GMOnly>
+                        <Library />
+                      </GMOnly>
+                    ),
+                  },
+                  {
+                    path: 'rules',
+                    element: (
+                      <GMOnly>
+                        <Rules />
+                      </GMOnly>
+                    ),
+                  },
                   { path: 'characters', element: <Characters /> },
                   { path: 'characters/new', element: <CharacterWizard /> },
                   { path: 'characters/:aid', element: <CharacterPage /> },
+                  {
+                    path: 'items',
+                    element: (
+                      <GMOnly>
+                        <Items />
+                      </GMOnly>
+                    ),
+                  },
                   { path: 'journal', element: <Journal /> },
                   { path: 'journal/:jid', element: <Journal /> },
                   { path: 'members', element: <Members /> },
-                  { path: 'invites', element: <Invites /> },
-                  { path: 'settings', element: <Settings /> },
+                  {
+                    path: 'invites',
+                    element: (
+                      <GMOnly>
+                        <Invites />
+                      </GMOnly>
+                    ),
+                  },
+                  {
+                    path: 'settings',
+                    element: (
+                      <GMOnly>
+                        <Settings />
+                      </GMOnly>
+                    ),
+                  },
                 ],
               },
               { path: 'table', element: <LegacyTableRedirect /> },

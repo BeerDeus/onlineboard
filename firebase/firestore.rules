@@ -422,8 +422,10 @@ service cloud.firestore {
 
       match /actors/{actorId} {
         function validActor(d) {
-          return d.keys().hasOnly(['name', 'kind', 'portraitUrl', 'ownerIds', 'readers', 'data', 'createdBy',
-                                   'createdAt', 'updatedAt'])
+          return d.keys().hasOnly(['name', 'kind', 'portraitUrl', 'ownerIds', 'readers', 'data', 'inventory', 'tags',
+                                   'createdBy', 'createdAt', 'updatedAt'])
+            && d.get('inventory', []) is list && d.get('inventory', []).size() <= 200
+            && d.get('tags', []) is list && d.get('tags', []).size() <= 12
             && isStr(d.name, 1, 80)
             && d.kind in ['pc', 'npc']
             && isStrOrNull(d.portraitUrl, 2048)
@@ -458,7 +460,7 @@ service cloud.firestore {
           && (isGM(cid)
               || (isMember(cid)
                   && me() in existing().ownerIds
-                  && changedOnly(['name', 'portraitUrl', 'data', 'updatedAt'])));
+                  && changedOnly(['name', 'portraitUrl', 'data', 'inventory', 'updatedAt'])));
 
         allow delete: if isGM(cid)
           || (isMember(cid) && me() in existing().ownerIds && existing().kind == 'pc');
@@ -468,6 +470,28 @@ service cloud.firestore {
           allow read, write: if isGM(cid)
             && (request.resource == null || (incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000)));
         }
+      }
+
+      // ---------- items : catalogue d'objets du MJ ----------
+      // Les joueurs n'y ont pas acces : ils recoivent des copies dans l'inventaire des fiches.
+      match /items/{itemId} {
+        function validItem(d) {
+          return d.keys().hasOnly(['name', 'category', 'description', 'imageUrl', 'weight', 'value', 'roll', 'tags',
+                                   'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 80)
+            && isStr(d.category, 0, 40)
+            && isStr(d.description, 0, 4000)
+            && isStrOrNull(d.imageUrl, 2048)
+            && d.weight is number && d.weight >= 0
+            && isStr(d.value, 0, 40)
+            && isStrOrNull(d.roll, 200)
+            && d.tags is list && d.tags.size() <= 12
+            && d.createdAt is timestamp
+            && isNowTs(d.updatedAt);
+        }
+        allow read, delete: if isGM(cid);
+        allow create: if isGM(cid) && validItem(incoming()) && isNowTs(incoming().createdAt);
+        allow update: if isGM(cid) && validItem(incoming()) && incoming().createdAt == existing().createdAt;
       }
 
       // ---------- journal : pages, aides de jeu, notes de joueurs ----------

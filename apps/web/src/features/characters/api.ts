@@ -74,6 +74,8 @@ export interface NewActorInput {
   shared: boolean;
   portraitUrl: string | null;
   data: CharacterData;
+  inventory?: unknown[];
+  tags?: string[];
 }
 
 export async function createActor(cid: string, uid: string, input: NewActorInput): Promise<string> {
@@ -85,6 +87,8 @@ export async function createActor(cid: string, uid: string, input: NewActorInput
     ownerIds: input.ownerIds,
     readers,
     data: JSON.parse(JSON.stringify(input.data)),
+    ...(input.inventory ? { inventory: JSON.parse(JSON.stringify(input.inventory)) } : {}),
+    ...(input.tags ? { tags: input.tags.slice(0, 12) } : {}),
     createdBy: uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -93,13 +97,29 @@ export async function createActor(cid: string, uid: string, input: NewActorInput
 }
 
 export type ActorPatch = Partial<
-  Pick<Actor, 'name' | 'portraitUrl' | 'data' | 'ownerIds' | 'readers' | 'kind'>
+  Pick<Actor, 'name' | 'portraitUrl' | 'data' | 'ownerIds' | 'readers' | 'kind' | 'tags'>
 >;
 
 export function updateActor(cid: string, aid: string, patch: ActorPatch) {
   const p: Record<string, unknown> = { ...patch, updatedAt: serverTimestamp() };
   if (patch.data) p.data = JSON.parse(JSON.stringify(patch.data));
   return updateDoc(actorRef(cid, aid), p);
+}
+
+/** Copie d'une fiche (PNJ en serie : gobelins, gardes…). */
+export function duplicateActor(cid: string, uid: string, a: WithId<Actor>) {
+  const base = a.name.replace(/\s+\(\d+\)$/, '');
+  const n = Number(/\((\d+)\)$/.exec(a.name)?.[1] ?? 1) + 1;
+  return createActor(cid, uid, {
+    name: `${base} (${n})`.slice(0, 80),
+    kind: a.kind,
+    ownerIds: a.ownerIds,
+    shared: a.readers.includes('*'),
+    portraitUrl: a.portraitUrl,
+    data: a.data as CharacterData,
+    inventory: a.inventory ?? [],
+    tags: a.tags ?? [],
+  });
 }
 
 /** Met a jour un seul champ (ecriture ciblee : pas d'ecrasement des autres champs). */

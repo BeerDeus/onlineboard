@@ -5,6 +5,7 @@ import { type PointerEvent, useMemo, useRef, useState } from 'react';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { CharacterSheet } from '@/features/characters/CharacterSheet';
 import { canEditField, useSheetActions } from '@/features/characters/hooks';
+import { InventoryPanel } from '@/features/items/InventoryPanel';
 
 /** Fiche flottante et deplacable au-dessus du plateau. */
 export function SheetWindow({
@@ -83,6 +84,22 @@ export function SheetWindow({
           canEdit={(f) => canEditField(f, actor, me.id, isGM)}
           onChange={canEdit ? onChange : undefined}
           onRoll={onRoll}
+          extraTabs={[
+            {
+              id: 'bag',
+              title: 'Sac',
+              content: (
+                <InventoryPanel
+                  cid={campaign.id}
+                  actor={actor}
+                  canEdit={canEdit}
+                  isGM={isGM}
+                  onRoll={onRoll}
+                  compact
+                />
+              ),
+            },
+          ]}
         />
       </div>
     </div>

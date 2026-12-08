@@ -206,6 +206,10 @@ export interface Actor {
   readers: string[];
   /** Valeurs des champs du systeme de regles. */
   data: Record<string, unknown>;
+  /** Sac (voir InventoryItem du moteur, lu via normalizeInventory). */
+  inventory?: unknown[];
+  /** Etiquettes du bestiaire (MJ). */
+  tags?: string[];
   createdBy: string;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;

@@ -5,10 +5,12 @@ export function TagInput({
   value,
   onChange,
   max = 20,
+  label = 'Ajouter un tag',
 }: {
   value: string[];
   onChange: (tags: string[]) => void;
   max?: number;
+  label?: string;
 }) {
   const [draft, setDraft] = useState('');
   const add = () => {
@@ -48,7 +50,7 @@ export function TagInput({
         onBlur={add}
         placeholder={value.length ? '' : 'carte, donjon, boss…'}
         className="min-w-24 flex-1 bg-transparent text-sm text-vellum-100 outline-none placeholder:text-vellum-400/70"
-        aria-label="Ajouter un tag"
+        aria-label={label}
       />
     </div>
   );

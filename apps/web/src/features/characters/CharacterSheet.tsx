@@ -29,6 +29,8 @@ export interface SheetProps {
   isGM: boolean;
   compact?: boolean;
   headerExtra?: ReactNode;
+  /** Onglets supplementaires (ex. le sac), ajoutes apres ceux du systeme. */
+  extraTabs?: Array<{ id: string; title: string; content: ReactNode }>;
 }
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
@@ -478,9 +480,13 @@ export function CharacterSheet({
   isGM,
   compact,
   headerExtra,
+  extraTabs = [],
 }: SheetProps) {
   const computed = useMemo(() => computeSheet(system, data), [system, data]);
-  const tabs = system.layout.tabs.length ? system.layout.tabs : [{ id: 'all', title: 'Fiche', sections: [] }];
+  const baseTabs = system.layout.tabs.length
+    ? system.layout.tabs
+    : [{ id: 'all', title: 'Fiche', sections: [] }];
+  const tabs = [...baseTabs, ...extraTabs.map((t) => ({ id: `x:${t.id}`, title: t.title, sections: [] }))];
   const [tabId, setTabId] = useState(tabs[0]!.id);
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0]!;
   const fieldById = useMemo(() => new Map(system.fields.map((f) => [f.id, f])), [system.fields]);
@@ -534,38 +540,42 @@ export function CharacterSheet({
         </nav>
       )}
 
-      <div className="flex flex-col gap-5">
-        {tab.sections.map((s) => {
-          const fields = s.fieldIds
-            .map((id) => fieldById.get(id))
-            .filter((f): f is FieldDef => !!f && (isGM || !f.gmOnly));
-          if (!fields.length) return null;
-          return (
-            <section key={s.id} className="flex flex-col gap-2.5">
-              {s.title && <h3 className="font-display text-lg text-wax-300 italic">{s.title}</h3>}
-              <div className={cn('grid gap-2.5', COLS[compact ? Math.min(s.columns, 2) : s.columns])}>
-                {fields.map((f) => (
-                  <FieldBlock
-                    key={f.id}
-                    field={f}
-                    data={data}
-                    computed={computed}
-                    editable={!!onChange && canEdit(f)}
-                    onChange={onChange}
-                    onRoll={onRoll}
-                    compact={compact}
-                  />
-                ))}
-              </div>
-            </section>
-          );
-        })}
-        {tab.sections.length === 0 && (
-          <p className="text-sm text-vellum-400">
-            La mise en page de la fiche est vide. Le MJ peut la composer dans les règles.
-          </p>
-        )}
-      </div>
+      {tab.id.startsWith('x:') ? (
+        extraTabs.find((t) => `x:${t.id}` === tab.id)?.content
+      ) : (
+        <div className="flex flex-col gap-5">
+          {tab.sections.map((s) => {
+            const fields = s.fieldIds
+              .map((id) => fieldById.get(id))
+              .filter((f): f is FieldDef => !!f && (isGM || !f.gmOnly));
+            if (!fields.length) return null;
+            return (
+              <section key={s.id} className="flex flex-col gap-2.5">
+                {s.title && <h3 className="font-display text-lg text-wax-300 italic">{s.title}</h3>}
+                <div className={cn('grid gap-2.5', COLS[compact ? Math.min(s.columns, 2) : s.columns])}>
+                  {fields.map((f) => (
+                    <FieldBlock
+                      key={f.id}
+                      field={f}
+                      data={data}
+                      computed={computed}
+                      editable={!!onChange && canEdit(f)}
+                      onChange={onChange}
+                      onRoll={onRoll}
+                      compact={compact}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {tab.sections.length === 0 && (
+            <p className="text-sm text-vellum-400">
+              La mise en page de la fiche est vide. Le MJ peut la composer dans les règles.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

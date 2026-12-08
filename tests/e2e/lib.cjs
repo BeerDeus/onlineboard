@@ -58,8 +58,7 @@ async function initRules(gm, cid) {
   await gm.goto(`${BASE}/app/c/${cid}/rules`);
   await gm.getByRole('button', { name: 'Créer le système de règles' }).click();
   await gm.getByText('Champs & formules').waitFor();
-  await gm.getByRole('button', { name: 'Enregistrer' }).click();
-  await gm.getByText('Système de règles enregistré.').waitFor();
+  await gm.getByText('Tout est enregistré.').waitFor();
 }
 
 function run(main) {

@@ -1,7 +1,7 @@
 import { computeSheet, initialData } from '@onlineboard/engine';
 import type { Actor, WithId } from '@onlineboard/shared';
-import { Plus, Skull, UserPlus, Users } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Search, Skull, UserPlus, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCurrentUser } from '@/features/auth/store';
@@ -9,11 +9,13 @@ import { useCampaignContext } from '@/features/campaigns/hooks';
 import { createActor } from '@/features/characters/api';
 import { useActors } from '@/features/characters/hooks';
 import { useSystem } from '@/features/rules/hooks';
+import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { Avatar } from '@/ui/Avatar';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
+import { Input } from '@/ui/Field';
 import { PageHeader } from '@/ui/PageHeader';
 import { FullPageSpinner } from '@/ui/Spinner';
 
@@ -52,6 +54,7 @@ function ActorCard({
             : actor.readers.includes('*')
               ? 'PNJ visible'
               : 'PNJ secret'}
+          {actor.tags?.length ? ` · #${actor.tags.join(' #')}` : ''}
         </p>
         {bar && (
           <div className="mt-2 flex items-center gap-2">
@@ -84,10 +87,28 @@ export function Characters() {
   const system = useSystem(campaign.id);
   const actors = useActors(campaign.id, user.uid, isGM);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
+  const all = actors.data ?? [];
+  const tags = useMemo(() => [...new Set(all.flatMap((a) => a.tags ?? []))].sort(), [all]);
 
   if (system.loading || actors.loading) return <FullPageSpinner />;
   const sys = system.data;
-  const list = actors.data ?? [];
+  const nq = q
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const list = all.filter(
+    (a) =>
+      (!tag || (a.tags ?? []).includes(tag)) &&
+      (!nq ||
+        `${a.name} ${(a.tags ?? []).join(' ')}`
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .includes(nq)),
+  );
   const pcs = list.filter((a) => a.kind === 'pc');
   const npcs = list.filter((a) => a.kind === 'npc');
   const mine = pcs.filter((a) => a.ownerIds.includes(me.id));
@@ -168,6 +189,39 @@ export function Characters() {
         />
       ) : (
         <div className="flex flex-col gap-10">
+          {all.length > 3 && (
+            <div className="-mb-4 flex flex-wrap items-center gap-3">
+              <div className="relative w-full max-w-xs">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-vellum-400" />
+                <Input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Chercher un personnage"
+                  aria-label="Chercher un personnage"
+                  className="h-10 pl-9 text-sm"
+                />
+              </div>
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {[null, ...tags].map((t) => (
+                    <button
+                      key={t ?? 'all'}
+                      type="button"
+                      onClick={() => setTag(t)}
+                      className={cn(
+                        'cut-sm px-2.5 py-1 font-mono text-[11px]',
+                        tag === t
+                          ? 'bg-wax-500/15 text-vellum-50 shadow-[inset_0_0_0_1px_var(--color-wax-400)]'
+                          : 'text-vellum-400 hover:text-vellum-50',
+                      )}
+                    >
+                      {t ? `#${t}` : 'Tous'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <section className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <p className="label-mono text-wax-400">Personnages joueurs</p>
