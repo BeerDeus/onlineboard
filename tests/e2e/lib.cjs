@@ -76,6 +76,10 @@ function run(main) {
       console.error('E2E FAILED:', e.message.split('\n').slice(0, 10).join('\n'));
       for (const [label, p] of ctx?.pages ?? []) {
         await p.screenshot({ path: path.join(OUT, `FAIL-${label}.png`) }).catch(() => {});
+        const toasts = await p
+          .evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.textContent))
+          .catch(() => []);
+        if (toasts.length) console.log(`[${label}] toasts:`, toasts.join(' | '));
       }
       if (ctx) console.log(`Console errors:\n${ctx.errors.slice(0, 20).join('\n')}`);
       process.exit(1);

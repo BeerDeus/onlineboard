@@ -1,4 +1,9 @@
-import { type AbilityMethod, D20_POINT_BUY, type RuleSystem } from '@onlineboard/engine';
+import {
+  type AbilityMethod,
+  D20_POINT_BUY,
+  initiativeExpression,
+  type RuleSystem,
+} from '@onlineboard/engine';
 import { ChevronDown, ChevronUp, Dices, Plus, Trash2 } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import type { ReactNode } from 'react';
@@ -414,6 +419,23 @@ export function RollsEditor({ system, mutate }: { system: RuleSystem; mutate: Mu
             </button>
           </div>
         ))}
+      </Card>
+      <Card title="Jet d’initiative">
+        <p className="text-xs text-vellum-400">
+          Lancé par le tracker de combat. Vide : {initiativeExpression({ ...system, initiative: null })}
+        </p>
+        <FormulaInput
+          ariaLabel="Jet d’initiative"
+          kind="roll"
+          system={system}
+          value={system.initiative ?? ''}
+          placeholder={initiativeExpression({ ...system, initiative: null })}
+          onChange={(v) =>
+            mutate((s) => {
+              s.initiative = v.trim() ? v : null;
+            })
+          }
+        />
       </Card>
       <Card title="Jauge des jetons liés">
         <p className="text-xs text-vellum-400">

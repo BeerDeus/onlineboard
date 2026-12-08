@@ -16,6 +16,7 @@ import {
   Sprite,
   Text,
   type Texture,
+  UPDATE_PRIORITY,
 } from 'pixi.js';
 import { C, clamp, hex, TokenSprite } from './TokenSprite';
 import { loadTexture, loadVideoTexture } from './textures';
@@ -104,6 +105,7 @@ export class BoardEngine {
   private remoteDrags: Record<string, RemoteDrag> = {};
   private pendingDrops = new Map<string, { x: number; y: number; at: number }>();
   private selectedId: string | null = null;
+  private turnId: string | null = null;
   private cursors = new Map<string, Container>();
   private remoteMeasures = new Graphics();
 
@@ -122,10 +124,43 @@ export class BoardEngine {
   private destroyed = false;
   private cleanup: Array<() => void> = [];
 
+  /** Rendu a la demande : une frame n'est dessinee que si quelque chose a change. */
+  private dirty = true;
+  private lastRender = 0;
+
   private constructor(el: HTMLElement, cb: BoardCallbacks) {
     this.el = el;
     this.cb = cb;
     this.app = new Application();
+    // Tout appel de methode du moteur (API publique, gestionnaires d'evenements) peut modifier la scene :
+    // on marque la frame comme a redessiner. Le tick et la boucle de rendu sont exclus.
+    const proto = BoardEngine.prototype as unknown as Record<string, unknown>;
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (key === 'constructor' || key === 'tick' || key === 'renderFrame') continue;
+      const fn = proto[key];
+      if (typeof fn !== 'function') continue;
+      (this as unknown as Record<string, unknown>)[key] = function (this: BoardEngine, ...args: unknown[]) {
+        this.dirty = true;
+        return (fn as (...a: unknown[]) => unknown).apply(this, args);
+      };
+    }
+  }
+
+  /** Force le rendu de la prochaine frame (textures chargees en asynchrone, etc.). */
+  invalidate() {
+    this.dirty = true;
+  }
+
+  private renderFrame() {
+    this.tick();
+    const now = performance.now();
+    const playing = !!this.bgVideo && !this.bgVideo.paused;
+    // Filet de securite : une frame toutes les 250 ms au repos (chargements d'images, etc.)
+    if (this.dirty || playing || now - this.lastRender > 250) {
+      this.dirty = false;
+      this.lastRender = now;
+      this.app.render();
+    }
   }
 
   static async create(el: HTMLElement, cb: BoardCallbacks): Promise<BoardEngine> {
@@ -238,7 +273,15 @@ export class BoardEngine {
       window.removeEventListener('keyup', onKeyUp);
     });
 
-    app.ticker.add(() => this.tick());
+    app.ticker.remove(app.render, app);
+    app.ticker.add(() => this.renderFrame(), undefined, UPDATE_PRIORITY.LOW);
+    const pointerDirty = () => {
+      this.dirty = true;
+    };
+    for (const ev of ['pointermove', 'pointerdown', 'pointerup', 'wheel'] as const) {
+      canvas.addEventListener(ev, pointerDirty, { passive: true });
+      this.cleanup.push(() => canvas.removeEventListener(ev, pointerDirty));
+    }
   }
 
   destroy() {
@@ -345,6 +388,7 @@ export class BoardEngine {
         }
       }
       sprite.setSelected(t.id === this.selectedId);
+      sprite.setTurn(t.id === this.turnId);
     }
     for (const [id, sprite] of this.tokens) {
       if (!seen.has(id)) {
@@ -422,6 +466,7 @@ export class BoardEngine {
     const start = performance.now();
     const col = hex(color);
     const anim = () => {
+      this.dirty = true;
       const t = (performance.now() - start) / 1600;
       if (t >= 1 || this.destroyed) {
         this.app.ticker?.remove(anim);
@@ -442,6 +487,14 @@ export class BoardEngine {
       g.rotation = Math.PI / 4;
     };
     this.app.ticker.add(anim);
+  }
+
+  /** Jeton du combattant dont c'est le tour (tracker de combat). */
+  setTurnToken(id: string | null) {
+    if (this.turnId === id) return;
+    this.tokens.get(this.turnId ?? '')?.setTurn(false);
+    this.turnId = id;
+    this.tokens.get(id ?? '')?.setTurn(true);
   }
 
   select(id: string | null) {
@@ -595,6 +648,8 @@ export class BoardEngine {
       if (sprite === this.dragToken) continue;
       const dx = sprite.target.x - sprite.x;
       const dy = sprite.target.y - sprite.y;
+      if (dx === 0 && dy === 0) continue;
+      this.dirty = true;
       if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) sprite.position.set(sprite.target.x, sprite.target.y);
       else sprite.position.set(sprite.x + dx * 0.3, sprite.y + dy * 0.3);
     }

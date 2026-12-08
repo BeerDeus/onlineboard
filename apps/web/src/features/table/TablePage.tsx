@@ -1,4 +1,4 @@
-import { computeSheet } from '@onlineboard/engine';
+import { type CombatState, computeSheet, currentId, EMPTY_COMBAT } from '@onlineboard/engine';
 import type { Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
 import {
   BookOpen,
@@ -12,6 +12,7 @@ import {
   ScrollText,
   Shapes,
   Square,
+  Swords,
   Users,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import type { BoardCallbacks, BoardEngine, RemoteCursor, Tool } from '@/board/Bo
 import { endSession, startSession } from '@/features/campaigns/api';
 import { useCampaignContext } from '@/features/campaigns/hooks';
 import { useActors } from '@/features/characters/hooks';
+import { subscribeCombat } from '@/features/combat/api';
 import { useSystem } from '@/features/rules/hooks';
 import { WaitingRoom } from '@/features/session/WaitingRoom';
 import { cn } from '@/lib/cn';
@@ -46,6 +48,7 @@ import {
 import { BoardCanvas } from './BoardCanvas';
 import { CharactersPanel } from './CharactersPanel';
 import { ChatPanel } from './ChatPanel';
+import { CombatPanel } from './CombatPanel';
 import { JournalPanel } from './JournalPanel';
 import { PlayersPanel } from './PlayersPanel';
 import {
@@ -167,6 +170,13 @@ function TableRoom() {
     });
   }, [tokens, system, actorsById]);
 
+  // ---------- Combat (phase 4) ----------
+  const combatSub = useSubscription<CombatState>(`combat:${cid}`, (ok, ko) => subscribeCombat(cid, ok, ko));
+  const combat = combatSub.data ?? EMPTY_COMBAT;
+  const turnC = combat.active ? combat.combatants[currentId(combat) ?? ''] : undefined;
+  // Un combattant cache ne trahit pas son tour aux joueurs
+  const turnTokenId = turnC && (isGM || !turnC.hidden) ? turnC.tokenId : null;
+
   // ---------- Etat local ----------
   const [engine, setEngine] = useState<BoardEngine | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -223,6 +233,7 @@ function TableRoom() {
   useEffect(() => engine?.setDrawings(drawings), [engine, drawings]);
   useEffect(() => engine?.setRemoteDrags(drags), [engine, drags]);
   useEffect(() => engine?.setTool(tool), [engine, tool]);
+  useEffect(() => engine?.setTurnToken(turnTokenId), [engine, turnTokenId]);
   useEffect(() => engine?.setDrawColor(drawColor), [engine, drawColor]);
   const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   useEffect(() => {
@@ -396,6 +407,7 @@ function TableRoom() {
     actors,
     system,
     openSheet,
+    combat,
   };
 
   const online = presence.filter((p) => nameOf.has(p.uid));
@@ -404,6 +416,7 @@ function TableRoom() {
     ['chat', 'Chat', <MessageSquare key="c" className="h-4 w-4" />, true],
     ['sheets', 'Fiches', <ScrollText key="f" className="h-4 w-4" />, true],
     ['journal', 'Journal', <BookOpen key="j" className="h-4 w-4" />, true],
+    ['combat', 'Combat', <Swords key="k" className="h-4 w-4" />, true],
     ['scenes', 'Scènes', <MapIcon key="s" className="h-4 w-4" />, isGM],
     ['tokens', 'Jetons', <Shapes key="t" className="h-4 w-4" />, isGM],
     ['players', 'Joueurs', <Users key="p" className="h-4 w-4" />, true],
@@ -573,15 +586,17 @@ function TableRoom() {
                       key={key}
                       type="button"
                       onClick={() => setTab(key)}
+                      aria-label={label}
+                      title={label}
                       className={cn(
-                        'flex flex-1 items-center justify-center gap-1.5 py-3 text-xs transition-colors',
+                        'flex items-center justify-center gap-1.5 px-2 py-3 text-xs transition-colors',
                         tab === key
-                          ? 'text-vellum-50 shadow-[inset_0_-2px_0_var(--color-wax-400)]'
-                          : 'text-vellum-400 hover:text-vellum-100',
+                          ? 'flex-[2] text-vellum-50 shadow-[inset_0_-2px_0_var(--color-wax-400)]'
+                          : 'flex-1 text-vellum-400 hover:text-vellum-100',
                       )}
                     >
                       {icon}
-                      <span className="hidden lg:inline">{label}</span>
+                      {tab === key && <span className="truncate">{label}</span>}
                     </button>
                   ))}
               </nav>
@@ -589,6 +604,7 @@ function TableRoom() {
                 {tab === 'chat' && <ChatPanel />}
                 {tab === 'sheets' && <CharactersPanel actors={actors} system={system} onOpen={openSheet} />}
                 {tab === 'journal' && <JournalPanel />}
+                {tab === 'combat' && <CombatPanel />}
                 {tab === 'scenes' && isGM && <ScenesPanel />}
                 {tab === 'tokens' && isGM && (
                   <TokensPanel placement={placement} setPlacement={setPlacement} />

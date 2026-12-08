@@ -158,6 +158,8 @@ export interface RuleSystem {
   rolls: NamedRoll[];
   /** Ressource affichee en jauge sur les jetons lies. */
   tokenBar: string | null;
+  /** Jet d'initiative du combat (ex. 1d20 + @dex.mod) ; absent = deduit des champs. */
+  initiative?: string | null;
 }
 
 export interface ListRow {

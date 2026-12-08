@@ -58,6 +58,8 @@ export class TokenSprite extends Container {
   private sprite: Sprite | null = null;
   private imageUrl: string | null = null;
   private selected = false;
+  private turn = false;
+  private readonly turnRing = new Graphics();
   private ctx!: TokenRenderContext;
 
   /** Position cible pour l'interpolation des deplacements distants. */
@@ -68,7 +70,15 @@ export class TokenSprite extends Container {
     this.tokenId = token.id;
     this.eventMode = 'static';
     this.body.addChild(this.fallback, this.initials, this.ring);
-    this.addChild(this.selection, this.body, this.bar, this.nameBg, this.nameText, this.conditions);
+    this.addChild(
+      this.turnRing,
+      this.selection,
+      this.body,
+      this.bar,
+      this.nameBg,
+      this.nameText,
+      this.conditions,
+    );
     this.update(token, ctx);
     this.position.set(token.x, token.y);
     this.target = { x: token.x, y: token.y };
@@ -91,6 +101,30 @@ export class TokenSprite extends Container {
     if (this.selected === v) return;
     this.selected = v;
     this.drawSelection();
+  }
+
+  /** Marque du combattant dont c'est le tour (couronne d'ocre en pointilles). */
+  setTurn(v: boolean) {
+    if (this.turn === v) return;
+    this.turn = v;
+    this.drawTurn();
+  }
+
+  private drawTurn() {
+    this.turnRing.clear();
+    if (!this.turn) return;
+    const r = this.radius;
+    const w = Math.max(2, r * 0.08);
+    const R = r + w * 5;
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = a0 + (Math.PI * 2) / n / 2;
+      this.turnRing
+        .moveTo(Math.cos(a0) * R, Math.sin(a0) * R)
+        .arc(0, 0, R, a0, a1)
+        .stroke({ color: C.ochre, width: w, alpha: 0.95 });
+    }
   }
 
   update(token: WithId<Token>, ctx: TokenRenderContext) {
@@ -209,6 +243,7 @@ export class TokenSprite extends Container {
   }
 
   private drawSelection() {
+    this.drawTurn();
     this.selection.clear();
     if (!this.selected) return;
     const r = this.radius;

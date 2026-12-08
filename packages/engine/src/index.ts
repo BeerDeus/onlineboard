@@ -1,3 +1,4 @@
+export * from './combat';
 export * from './dice';
 export * from './grid';
 export * from './inventory';

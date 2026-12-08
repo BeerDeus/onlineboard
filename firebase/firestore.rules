@@ -406,7 +406,9 @@ service cloud.firestore {
         allow read: if isMember(cid);
         allow create, update: if isGM(cid)
           && docId == 'main'
-          && incoming().keys().hasOnly(['version', 'fields', 'layout', 'creation', 'rolls', 'tokenBar', 'updatedAt'])
+          && incoming().keys().hasOnly(['version', 'fields', 'layout', 'creation', 'rolls', 'tokenBar', 'initiative',
+                                        'updatedAt'])
+          && isStrOrNull(incoming().get('initiative', null), 200)
           && incoming().version == 1
           && incoming().fields is list && incoming().fields.size() <= 300
           && incoming().layout is map
@@ -470,6 +472,76 @@ service cloud.firestore {
           allow read, write: if isGM(cid)
             && (request.resource == null || (incoming().keys().hasOnly(['notes']) && isStr(incoming().notes, 0, 20000)));
         }
+      }
+
+      // ---------- combat/current : tracker d'initiative ----------
+      // Combattants indexes par id. Un combattant cache n'expose ni nom ni image.
+      // Un joueur peut : fixer l'initiative de son combattant, et finir son propre tour.
+      match /combat/{docId} {
+        function validCombatant(c) {
+          return c is map
+            && c.keys().hasOnly(['name', 'tokenId', 'actorId', 'imageUrl', 'initiative', 'hidden', 'ownerIds',
+                                 'effects', 'defeated'])
+            && isStr(c.name, 0, 80)
+            && isStrOrNull(c.tokenId, 40)
+            && isStrOrNull(c.actorId, 40)
+            && isStrOrNull(c.imageUrl, 2048)
+            && (c.initiative == null || c.initiative is number)
+            && c.hidden is bool
+            && (c.hidden == false || (c.name == '' && c.imageUrl == null))
+            && c.ownerIds is list && c.ownerIds.size() <= 20
+            && c.effects is list && c.effects.size() <= 12
+            && c.defeated is bool;
+        }
+        function validCombat(d) {
+          return docId == 'current'
+            && d.keys().hasOnly(['active', 'sceneId', 'round', 'turn', 'order', 'combatants', 'lastActor', 'updatedAt'])
+            && d.active is bool
+            && isStrOrNull(d.sceneId, 40)
+            && d.round is int && d.round >= 0
+            && d.turn is int && d.turn >= 0
+            && d.order is list && d.order.size() <= 60
+            && d.combatants is map && d.combatants.size() <= 60
+            && isStrOrNull(d.lastActor, 40)
+            && isNowTs(d.updatedAt);
+        }
+        function mineIn(d, id) { return id in d.combatants && me() in d.combatants[id].ownerIds; }
+        // Le joueur ne modifie que son combattant (id annonce dans lastActor)
+        function touchesOnly(id, fields) {
+          return incoming().combatants.diff(existing().combatants).affectedKeys().hasOnly([id])
+            && incoming().combatants[id].diff(existing().combatants[id]).affectedKeys().hasOnly(fields)
+            && validCombatant(incoming().combatants[id]);
+        }
+        function playerInitiative() {
+          let id = incoming().lastActor;
+          return changedOnly(['combatants', 'order', 'turn', 'lastActor', 'updatedAt'])
+            && mineIn(existing(), id)
+            && touchesOnly(id, ['initiative'])
+            && incoming().combatants[id].initiative != existing().combatants[id].initiative
+            && incoming().order.toSet() == existing().order.toSet()
+            && incoming().order.size() == existing().order.size()
+            && (existing().active == false || (
+              existing().turn < existing().order.size() && incoming().turn < incoming().order.size()
+              && existing().order[existing().turn] == incoming().order[incoming().turn]));
+        }
+        function playerEndTurn() {
+          let cur = existing().turn < existing().order.size() ? existing().order[existing().turn] : '';
+          return existing().active == true
+            && cur != ''
+            && incoming().lastActor == cur
+            && mineIn(existing(), cur)
+            && changedOnly(['combatants', 'turn', 'round', 'lastActor', 'updatedAt'])
+            && touchesOnly(cur, ['effects'])
+            && incoming().turn < existing().order.size()
+            && ((incoming().round == existing().round && incoming().turn > existing().turn)
+                || (incoming().round == existing().round + 1 && incoming().turn <= existing().turn));
+        }
+        allow read: if isMember(cid);
+        allow create: if isGM(cid) && validCombat(incoming());
+        allow update: if isGM(cid) ? validCombat(incoming())
+          : (validCombat(incoming()) && isMember(cid) && myRole(cid) == 'player'
+             && (playerInitiative() || playerEndTurn()));
+        allow delete: if isGM(cid);
       }
 
       // ---------- items : catalogue d'objets du MJ ----------

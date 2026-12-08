@@ -1,10 +1,10 @@
-import type { RuleSystem } from '@onlineboard/engine';
+import type { CombatState, RuleSystem } from '@onlineboard/engine';
 import type { Actor, Drawing, Scene, TableState, Token, WithId } from '@onlineboard/shared';
 import { createContext, useContext } from 'react';
 import type { BoardEngine, Tool } from '@/board/BoardEngine';
 import type { PresenceEntry } from './realtime';
 
-export type SidebarTab = 'chat' | 'sheets' | 'journal' | 'scenes' | 'tokens' | 'players';
+export type SidebarTab = 'chat' | 'sheets' | 'journal' | 'combat' | 'scenes' | 'tokens' | 'players';
 
 export interface TableContextValue {
   cid: string;
@@ -38,6 +38,8 @@ export interface TableContextValue {
   actors: WithId<Actor>[];
   system: RuleSystem | null;
   openSheet: (actorId: string) => void;
+  /** Tracker de combat (phase 4). */
+  combat: CombatState;
 }
 
 export const TableContext = createContext<TableContextValue | null>(null);
